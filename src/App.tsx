@@ -10,7 +10,7 @@ function App() {
     const [array, setArray] = useState<number[]>(() => createRandomArray(18));
     const [algoKey] = useState('bubbleSort');
 
-    const { state, step, reset, paused, setPaused, algorithm } = useAlgorithmVisualizer(array, algoKey);
+    const { state, step, reset, paused, pause, resume, algorithm, isAutoMode, setIsAutoMode } = useAlgorithmVisualizer(array, algoKey);
 
     const generateArray = (size = arraySize) => {
         const newArray = createRandomArray(size);
@@ -23,38 +23,92 @@ function App() {
         generateArray(size);
     };
 
+    const handlePrimaryAction = () => {
+        if (isAutoMode) {
+            if (paused) {
+                resume();
+            } else {
+                pause();
+            }
+            return;
+        }
+
+        if (!state.isComplete) {
+            step();
+        }
+    };
+
+    const handleModeChange = (nextMode: 'auto' | 'manual') => {
+        const nextAutoMode = nextMode === 'auto';
+        setIsAutoMode(nextAutoMode);
+
+        if (nextAutoMode) {
+            resume();
+            return;
+        }
+
+        pause();
+    };
+
     return (
         <div className="min-h-screen bg-slate-950 text-slate-100">
-            <div className="mx-auto max-w-7xl p-6 md:p-10">
-                <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="mx-auto max-w-7xl p-3 sm:p-5 md:p-10">
+                <header className="mb-6 flex flex-col gap-4 md:mb-8 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <p className="text-sm uppercase tracking-[0.25em] text-cyan-400">Beginner DSA</p>
-                        <h1 className="mt-2 text-3xl font-bold text-white md:text-4xl">AlgoViz</h1>
-                        <p className="mt-1 text-slate-400">Bubble Sort visualized step by step in plain English.</p>
+                        <p className="text-[10px] uppercase tracking-[0.25em] text-cyan-400 sm:text-sm">Beginner DSA</p>
+                        <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl md:text-4xl">AlgoViz</h1>
+                        <p className="mt-1 text-sm text-slate-400">Bubble Sort visualized step by step in plain English.</p>
                     </div>
 
-                    <div className="rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2 text-sm text-slate-300">
+                    <div className="rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-slate-300 sm:text-sm">
                         <span className="font-semibold text-cyan-300">Current algorithm:</span> Bubble Sort
                     </div>
                 </header>
 
-                <div className="grid gap-8 lg:grid-cols-[2fr_1fr]">
+                <div className="grid gap-6 lg:grid-cols-[2fr_1fr] lg:gap-8">
                     <div className="space-y-6">
                         <BarChart
                             array={state.array}
                             highlights={state.highlights}
                             swappingIndices={state.swappingIndices}
                             sortedIndices={state.sortedIndices}
+                            state={{ i: state.i, j: state.j }}
                         />
 
+                        <div className="rounded-2xl border border-slate-700 bg-slate-900/80 p-3 shadow-lg shadow-slate-950/30">
+                            <div className="flex flex-wrap items-center justify-center gap-4 text-[10px] uppercase tracking-[0.2em] text-slate-300">
+                                <div className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-cyan-400" />Unsorted</div>
+                                <div className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-amber-400" />Comparing</div>
+                                <div className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-rose-400" />Swapping</div>
+                                <div className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-emerald-400" />Sorted</div>
+                            </div>
+                        </div>
+
                         <div className="rounded-2xl border border-slate-700 bg-slate-900/80 p-5 shadow-lg shadow-slate-950/30">
-                            <div className="flex flex-wrap gap-3">
-                                <button onClick={() => generateArray()} className="rounded-lg bg-cyan-600 px-4 py-2 font-medium text-white transition hover:bg-cyan-500">Generate Array</button>
-                                <button onClick={step} className="rounded-lg bg-slate-700 px-4 py-2 font-medium text-white transition hover:bg-slate-600">Step</button>
-                                <button onClick={() => setPaused(!paused)} className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white transition hover:bg-emerald-500">
-                                    {paused ? 'Start' : 'Pause'}
+                            <div className="mb-4 flex flex-wrap gap-2">
+                                <button
+                                    onClick={() => handleModeChange('auto')}
+                                    className={`rounded-lg px-3 py-2 text-sm font-medium transition ${isAutoMode ? 'bg-cyan-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                                >
+                                    Auto
                                 </button>
-                                <button onClick={() => reset()} className="rounded-lg bg-slate-700 px-4 py-2 font-medium text-white transition hover:bg-slate-600">Reset</button>
+                                <button
+                                    onClick={() => handleModeChange('manual')}
+                                    className={`rounded-lg px-3 py-2 text-sm font-medium transition ${!isAutoMode ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                                >
+                                    Manual
+                                </button>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 sm:gap-3">
+                                <button onClick={() => generateArray()} className="rounded-lg bg-cyan-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-cyan-500 sm:px-4 sm:py-2">Generate Array</button>
+                                <button onClick={handlePrimaryAction} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 sm:px-4 sm:py-2">
+                                    {isAutoMode ? (paused ? 'Start' : 'Running') : 'Next'}
+                                </button>
+                                {!paused && isAutoMode && (
+                                    <button onClick={pause} className="rounded-lg bg-slate-700 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-600 sm:px-4 sm:py-2">Pause</button>
+                                )}
+                                <button onClick={() => reset()} className="rounded-lg bg-slate-700 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-600 sm:px-4 sm:py-2">Reset</button>
                             </div>
 
                             <div className="mt-5">
