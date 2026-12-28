@@ -82,7 +82,7 @@ export function Home({ status, last }: { status: Record<string, Status>; last: s
                         <h3 className="text-base font-semibold text-white group-hover:text-cyan-200">{en.title}</h3>
                         <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${dot[st]}`} title={st === 'confident' ? 'Got it' : st === 'practising' ? 'Practising' : 'Not started'} />
                       </div>
-                      <p className="mt-1.5 line-clamp-2 text-sm text-slate-400">{a.summary}</p>
+                      <p className="mt-1 line-clamp-1 text-sm text-slate-400 sm:mt-1.5 sm:line-clamp-2">{a.summary}</p>
                       {n > 0 && <p className="mt-3 inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-xs text-amber-200">Asked at {n} {n === 1 ? 'company' : 'companies'}</p>}
                     </a>
                   </li>
