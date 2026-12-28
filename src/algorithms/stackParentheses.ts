@@ -45,26 +45,26 @@ export const stackParentheses: AlgoDef<In> = {
       { kind: 'array' as const, title: 'Input', items: s.split(''), marks: m && i < s.length ? { [i]: m } : {}, pointers: i < s.length ? [{ name: 'i', index: i }] : [] },
       { kind: 'items' as const, title: 'Stack (top on the right)', variant: 'stack' as const, items: [...stack] },
     ];
-    rec.frame({ line: 'init', note: 'Start with an empty stack of unclosed openers.', panels: view(0, null), vars: { n: s.length } });
+    rec.frame({ line: 'init', note: 'We keep a pile of brackets that are still waiting to be closed. It starts empty.', panels: view(0, null), vars: { n: s.length } });
     for (let i = 0; i < s.length; i++) {
       const c = s[i];
       if (!(c in PAIRS)) {
         stack.push(c); rec.write();
-        rec.frame({ line: 'push', note: `'${c}' opens a bracket. It must be closed later, so push it.`, panels: view(i, 'active'), vars: { i, c, size: stack.length } });
+        rec.frame({ line: 'push', note: `'${c}' opens a bracket that must be closed later, so it goes on the pile.`, panels: view(i, 'active'), vars: { i, c, size: stack.length } });
         continue;
       }
       if (stack.length === 0) {
-        rec.frame({ line: 'empty', note: `'${c}' closes something, but nothing is open. Invalid.`, panels: view(i, 'swap'), vars: { i, c } });
+        rec.frame({ line: 'empty', note: `'${c}' closes a bracket, but nothing is open. Invalid.`, panels: view(i, 'swap'), vars: { i, c } });
         return false;
       }
       const top = stack.pop()!; rec.compare();
       if (top !== PAIRS[c]) {
-        rec.frame({ line: 'mismatch', note: `'${c}' needs '${PAIRS[c]}' but the most recent opener was '${top}'. Wrong nesting, invalid.`, panels: view(i, 'swap'), vars: { i, c, top } });
+        rec.frame({ line: 'mismatch', note: `'${c}' has to close the most recent opener, but that is '${top}'. Brackets must close in the reverse order they opened, so this is invalid.`, panels: view(i, 'swap'), vars: { i, c, top } });
         return false;
       }
-      rec.frame({ line: 'ok', note: `'${c}' matches the popped '${top}'. That pair is closed.`, panels: view(i, 'found'), vars: { i, c, size: stack.length } });
+      rec.frame({ line: 'ok', note: `'${c}' closes the newest opener '${top}'. That pair is done and leaves the pile.`, panels: view(i, 'found'), vars: { i, c, size: stack.length } });
     }
-    rec.frame({ line: 'done', note: stack.length === 0 ? 'Input consumed and the stack is empty: every opener was closed. Valid.' : `Input consumed but ${stack.length} opener(s) are still open. Invalid.`, panels: view(s.length, null), vars: { size: stack.length } });
+    rec.frame({ line: 'done', note: stack.length === 0 ? 'The text is finished and nothing is left waiting: every bracket was closed in the right order. Valid.' : `The text is finished but ${stack.length} bracket${stack.length === 1 ? ' is' : 's are'} still waiting to be closed. Invalid.`, panels: view(s.length, null), vars: { size: stack.length } });
     return stack.length === 0;
   },
   reference({ s }) {

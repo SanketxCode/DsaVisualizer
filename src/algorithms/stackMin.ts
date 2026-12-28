@@ -55,26 +55,26 @@ export const stackMin: AlgoDef<In> = {
       { kind: 'items' as const, title: 'Min at or below each entry', variant: 'stack' as const, items: [...mins] },
       { kind: 'array' as const, title: 'Query results', items: [...out] },
     ];
-    rec.frame({ line: 'init', note: 'Two parallel stacks: the values, and the running minimum under each value.', panels: view(), vars: { ops: ops.length } });
+    rec.frame({ line: 'init', note: 'Two piles side by side: the values, and next to each one, the smallest value in the pile up to that point.', panels: view(), vars: { ops: ops.length } });
     for (const op of ops) {
       if (op[0] === 'push') {
         const x = op[1];
         const m = mins.length ? Math.min(x, mins[mins.length - 1]) : x;
         rec.compare();
         vals.push(x); mins.push(m); rec.write(2);
-        rec.frame({ line: 'push', note: `push(${x}): the minimum of everything below is ${mins.length > 1 ? mins[mins.length - 2] : 'none'}, so the new running minimum is ${m}.`, panels: view(), vars: { x, min: m } });
+        rec.frame({ line: 'push', note: `Add ${x}. The smallest below it was ${mins.length > 1 ? mins[mins.length - 2] : 'nothing'}, so the smallest so far is now ${m}, and we write that next to it.`, panels: view(), vars: { x, min: m } });
       } else if (op[0] === 'pop') {
         const x = vals.pop()!; mins.pop(); rec.write(2);
-        rec.frame({ line: 'pop', note: `pop() removes ${x} from both stacks. The minimum reverts to ${mins.length ? mins[mins.length - 1] : 'none'} with no searching.`, panels: view(), vars: { popped: x } });
+        rec.frame({ line: 'pop', note: `Remove ${x} from both piles. The smallest goes back to ${mins.length ? mins[mins.length - 1] : 'nothing'} instantly, because it was already written down.`, panels: view(), vars: { popped: x } });
       } else if (op[0] === 'top') {
         out.push(vals[vals.length - 1]);
-        rec.frame({ line: 'top', note: `top() reads the last value: ${vals[vals.length - 1]}.`, panels: view(), vars: { top: vals[vals.length - 1] } });
+        rec.frame({ line: 'top', note: `The newest value is ${vals[vals.length - 1]}.`, panels: view(), vars: { top: vals[vals.length - 1] } });
       } else {
         out.push(mins[mins.length - 1]);
-        rec.frame({ line: 'getMin', note: `getMin() reads the top of the min stack: ${mins[mins.length - 1]}. O(1).`, panels: view(), vars: { min: mins[mins.length - 1] } });
+        rec.frame({ line: 'getMin', note: `The smallest value is just the note on top: ${mins[mins.length - 1]}. No searching needed.`, panels: view(), vars: { min: mins[mins.length - 1] } });
       }
     }
-    rec.frame({ line: 'done', note: 'Every operation was O(1).', panels: view(), vars: {} });
+    rec.frame({ line: 'done', note: `Done. Every operation took one quick step, even finding the smallest, because the answer was stored with each value.`, panels: view(), vars: {} });
     return out;
   },
   reference({ ops }) {

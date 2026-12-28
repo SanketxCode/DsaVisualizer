@@ -47,18 +47,18 @@ export const kruskal: AlgoDef<In> = {
       { kind: 'items' as const, title: 'Edges sorted by weight', variant: 'queue' as const, items: sorted.map(([a, b, w]) => `${a}${b}:${w}`), marks: idx >= 0 ? { [idx]: 'active' as Mark } : {} },
       { kind: 'array' as const, title: `set representative for ${ids.join(' ')}`, items: ids.map((v) => dsuFind(p, v)) },
     ];
-    rec.frame({ line: 'sort', note: 'Sort all edges from lightest to heaviest.', panels: view(), vars: { total } });
+    rec.frame({ line: 'sort', note: 'Greedy idea: look at the cheapest roads first and keep each one unless it is pointless.', panels: view(), vars: { total } });
     for (const [i, [u, v, w]] of sorted.entries()) {
       idx = i; rec.compare();
       const ru = dsuFind(p, u), rv = dsuFind(p, v);
       em[key(u, v)] = 'active';
-      rec.frame({ line: 'find', note: `Consider ${u}-${v} (weight ${w}). find(${u}) = ${ru}, find(${v}) = ${rv}.`, panels: view(), vars: { u, v, w, total } });
-      if (ru === rv) { em[key(u, v)] = 'dim'; rec.frame({ line: 'cycle', note: `${u} and ${v} are already connected, so this edge would form a cycle. Skip it.`, panels: view(), vars: { total } }); continue; }
+      rec.frame({ line: 'find', note: `Next cheapest road: ${u}-${v} (cost ${w}). Are the two ends already connected through roads we kept?`, panels: view(), vars: { u, v, w, total } });
+      if (ru === rv) { em[key(u, v)] = 'dim'; rec.frame({ line: 'cycle', note: `${u} and ${v} are already connected, so this road would only make a loop and waste money. Skip it.`, panels: view(), vars: { total } }); continue; }
       p[ru] = rv; total += w; used++; em[key(u, v)] = 'found'; rec.write();
-      rec.frame({ line: 'take', note: `Different sets: keep the edge, merge the sets, total = ${total}.`, panels: view(), vars: { total, used } });
+      rec.frame({ line: 'take', note: `These ends are in different groups, so this road connects something new. Keep it. Total cost so far: ${total}.`, panels: view(), vars: { total, used } });
     }
     idx = -1;
-    rec.frame({ line: 'done', note: used === input.n - 1 ? `Spanning tree complete with ${used} edges, total weight ${total}.` : `Only ${used} edges were possible (graph is disconnected): minimum spanning forest, weight ${total}.`, panels: view(), vars: { total, used } });
+    rec.frame({ line: 'done', note: used === input.n - 1 ? `Everything is connected using just ${used} roads for a total cost of ${total}. Fewer roads would leave something cut off.` : `Only ${used} edges were possible (graph is disconnected): minimum spanning forest, weight ${total}.`, panels: view(), vars: { total, used } });
     return { total, edges: used };
   },
   reference(input) {
@@ -117,15 +117,15 @@ export const prim: AlgoDef<In> = {
       return [graphPanel(nodes, edges, nm, em, {}), { kind: 'items' as const, title: 'Candidate edges (cheapest first)', variant: 'queue' as const, items: heap.map((h) => `${h.u}${h.v}:${h.w}`) }];
     };
     addEdges('A');
-    rec.frame({ line: 'init', note: 'Start the tree at A and put all edges leaving A into the heap.', panels: view(), vars: { total } });
+    rec.frame({ line: 'init', note: 'Grow one tree outward from A. Each time, we take the cheapest road that leads to somewhere new.', panels: view(), vars: { total } });
     while (heap.length) {
       heap.sort((a, b) => a.w - b.w || a.v.localeCompare(b.v) || a.u.localeCompare(b.u));
       const { w, u, v } = heap.shift()!; rec.compare();
-      if (inTree.has(v)) { rec.frame({ line: 'skip', note: `Edge ${u}-${v} (${w}): ${v} is already in the tree, so it would form a cycle. Discard it.`, panels: view(), vars: { u, v, w } }); continue; }
+      if (inTree.has(v)) { rec.frame({ line: 'skip', note: `Road ${u}-${v} (cost ${w}) leads to ${v}, which is already in the tree. It would make a loop, so discard it.`, panels: view(), vars: { u, v, w } }); continue; }
       inTree.add(v); total += w; em[key(u, v)] = 'found'; rec.write();
-      rec.frame({ line: 'take', note: `Cheapest edge leaving the tree is ${u}-${v} (${w}). Add ${v}. Total = ${total}.`, panels: view(), vars: { u, v, total } });
+      rec.frame({ line: 'take', note: `The cheapest road to somewhere new is ${u}-${v} (cost ${w}). The tree grows to include ${v}. Total cost: ${total}.`, panels: view(), vars: { u, v, total } });
       addEdges(v);
-      rec.frame({ line: 'push', note: `Push the edges from ${v} that lead outside the tree.`, panels: view(), vars: { total } });
+      rec.frame({ line: 'push', note: `The new node ${v} offers new roads outward, so they become options.`, panels: view(), vars: { total } });
     }
     rec.frame({ line: 'done', note: `Heap empty. The tree reached ${inTree.size} node(s) with total weight ${total}.`, panels: view(), vars: { total } });
     return { total, covered: inTree.size };

@@ -53,26 +53,26 @@ export const dequeWindowMax: AlgoDef<In> = {
         { kind: 'array' as const, title: 'Window maxima', items: [...out] },
       ];
     };
-    rec.frame({ line: 'init', note: 'Empty deque. Indices will be kept so their values are decreasing front to back.', panels: view(0), vars: { k } });
+    rec.frame({ line: 'init', note: 'We keep a line of candidates for the biggest number in the window, ordered from biggest (front) to smallest (back).', panels: view(0), vars: { k } });
     for (let i = 0; i < a.length; i++) {
       if (dq.length && dq[0] <= i - k) {
         const f = dq.shift()!;
-        rec.frame({ line: 'expire', note: `Index ${f} is older than the window [${i - k + 1}..${i}]. Remove it from the front.`, panels: view(i, { [f]: 'dim' }), vars: { i, expired: f } });
+        rec.frame({ line: 'expire', note: `The front candidate has slid out of the window, so it is removed.`, panels: view(i, { [f]: 'dim' }), vars: { i, expired: f } });
       }
       while (dq.length) {
         rec.compare();
         if (a[dq[dq.length - 1]] > a[i]) break;
         const b = dq.pop()!;
-        rec.frame({ line: 'dominate', note: `${a[b]} (index ${b}) is not larger than the new ${a[i]} and is older, so it can never be a window maximum again. Pop it from the back.`, panels: view(i, { [b]: 'swap', [i]: 'active' }), vars: { i, popped: b } });
+        rec.frame({ line: 'dominate', note: `${a[b]} is older and no bigger than the new ${a[i]}. It will leave the window first, so it can never be the biggest again. We drop it.`, panels: view(i, { [b]: 'swap', [i]: 'active' }), vars: { i, popped: b } });
       }
       dq.push(i); rec.write();
-      rec.frame({ line: 'push', note: `Push index ${i} (${a[i]}) at the back. The deque is decreasing, so its front is the maximum.`, panels: view(i, { [i]: 'active' }), vars: { i, front: dq[0] } });
+      rec.frame({ line: 'push', note: `${a[i]} joins the back. The line stays biggest to smallest, so the front is always the window's maximum.`, panels: view(i, { [i]: 'active' }), vars: { i, front: dq[0] } });
       if (i >= k - 1) {
         out.push(a[dq[0]]);
-        rec.frame({ line: 'emit', note: `The window is full. Its maximum is the front: ${a[dq[0]]}.`, panels: view(i, { [dq[0]]: 'found' }), vars: { i, max: a[dq[0]] } });
+        rec.frame({ line: 'emit', note: `The window is full, and its biggest number is the one at the front: ${a[dq[0]]}.`, panels: view(i, { [dq[0]]: 'found' }), vars: { i, max: a[dq[0]] } });
       }
     }
-    rec.frame({ line: 'done', note: `Done. ${out.length} window maxima computed in a single pass.`, panels: view(a.length - 1), vars: {} });
+    rec.frame({ line: 'done', note: `Done. ${out.length} window maximums found in a single pass; each number joined the line once and left once.`, panels: view(a.length - 1), vars: {} });
     return out;
   },
   reference: ({ arr, k }) => { const r: number[] = []; for (let i = 0; i + k <= arr.length; i++) r.push(Math.max(...arr.slice(i, i + k))); return r; },

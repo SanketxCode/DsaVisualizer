@@ -49,19 +49,19 @@ export const bipartite: AlgoDef<In> = {
     for (const s of ids) {
       if (s in color) continue;
       color[s] = 0; queue.push(s); rec.write();
-      rec.frame({ line: 'start', note: `${s} is uncoloured: start a new component here and colour it red.`, panels: view(s), vars: { s } });
+      rec.frame({ line: 'start', note: `${s} has no colour yet. We start a new piece of the graph here and paint it red.`, panels: view(s), vars: { s } });
       while (queue.length) {
         const u = queue.shift()!;
-        rec.frame({ line: 'pop', note: `Take ${u} (${color[u] === 0 ? 'red' : 'blue'}). Every neighbour must be ${color[u] === 0 ? 'blue' : 'red'}.`, panels: view(u), vars: { u } });
+        rec.frame({ line: 'pop', note: `${u} is ${color[u] === 0 ? 'red' : 'blue'}, so every neighbour must be ${color[u] === 0 ? 'blue' : 'red'}: friends cannot share a colour.`, panels: view(u), vars: { u } });
         for (const v of adj[u]) {
           rec.compare(); const em: Record<string, Mark> = { [`${u}-${v}`]: 'active' };
-          if (!(v in color)) { color[v] = 1 - color[u]; queue.push(v); rec.write(); rec.frame({ line: 'paint', note: `${v} is uncoloured: give it the opposite colour (${color[v] === 0 ? 'red' : 'blue'}) and queue it.`, panels: view(u, em), vars: { u, v } }); }
-          else if (color[v] !== color[u]) rec.frame({ line: 'ok', note: `${v} already has the opposite colour. This edge is fine.`, panels: view(u, em), vars: { u, v } });
-          else { rec.frame({ line: 'clash', note: `${u} and ${v} are both ${color[u] === 0 ? 'red' : 'blue'} but joined by an edge. Colours cannot alternate: an odd cycle exists, so the graph is not bipartite.`, panels: view(u, em, [u, v]), vars: { u, v } }); return false; }
+          if (!(v in color)) { color[v] = 1 - color[u]; queue.push(v); rec.write(); rec.frame({ line: 'paint', note: `${v} has no colour yet, so it gets the opposite one (${color[v] === 0 ? 'red' : 'blue'}).`, panels: view(u, em), vars: { u, v } }); }
+          else if (color[v] !== color[u]) rec.frame({ line: 'ok', note: `${v} already has the opposite colour, so this link is fine.`, panels: view(u, em), vars: { u, v } });
+          else { rec.frame({ line: 'clash', note: `${u} and ${v} are linked but both ${color[u] === 0 ? 'red' : 'blue'}. The colours cannot alternate here, which means there is a loop with an odd number of links. Two colours are not enough.`, panels: view(u, em, [u, v]), vars: { u, v } }); return false; }
         }
       }
     }
-    rec.frame({ line: 'done', note: 'Every edge joins a red node to a blue node: the graph is bipartite.', panels: view(null), vars: {} });
+    rec.frame({ line: 'done', note: 'Every link joins a red node to a blue one, so two colours are enough: the graph is bipartite.', panels: view(null), vars: {} });
     return true;
   },
   reference(input) {
