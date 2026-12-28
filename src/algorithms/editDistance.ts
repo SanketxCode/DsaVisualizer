@@ -28,8 +28,8 @@ export const editDistance: AlgoDef<In> = {
   presets: [
     { label: 'horse -> ros', input: { a: 'horse', b: 'ros' } },
     { label: 'kitten -> sitting', input: { a: 'kitten', b: 'sitting' } },
-    { label: 'Identical', input: { a: 'abc', b: 'abc' } },
-    { label: 'Empty source', input: { a: '', b: 'abc' } },
+    { label: 'What if the words are identical?', input: { a: 'abc', b: 'abc' } },
+    { label: 'What if we start from nothing?', input: { a: '', b: 'abc' } },
   ],
   random: (rng) => {
     const s = (n: number) => Array.from({ length: n }, () => 'abc'[randInt(rng, 0, 2)]).join('');
@@ -41,28 +41,28 @@ export const editDistance: AlgoDef<In> = {
     const n = b.length;
     const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
     const view = (marks: Record<string, Mark>) => [{
-      kind: 'table' as const, title: 'dp[i][j] = edits to turn a[0..i) into b[0..j)',
+      kind: 'table' as const, title: 'Fewest edits to turn the first i letters of one word into the first j letters of the other',
       rowLabels: ['', ...a.split('')], colLabels: ['', ...b.split('')], cells: dp.map((r) => [...r]), marks,
     }];
-    rec.frame({ line: 'init', note: 'First column: delete i characters. First row: insert j characters.', panels: view({}), vars: { m, n } });
+    rec.frame({ line: 'init', note: 'Turning a word into an empty one takes one delete per letter (first column); building a word from nothing takes one insert per letter (first row). Every other cell depends on its neighbours.', panels: view({}), vars: { m, n } });
     for (let i = 1; i <= m; i++) {
       for (let j = 1; j <= n; j++) {
         rec.compare();
         if (a[i - 1] === b[j - 1]) {
           dp[i][j] = dp[i - 1][j - 1];
           rec.write();
-          rec.frame({ line: 'match', note: `'${a[i - 1]}' = '${b[j - 1]}': no edit needed, copy the diagonal ${dp[i][j]}.`, panels: view({ [`${i},${j}`]: 'found', [`${i - 1},${j - 1}`]: 'compare' }), vars: { i, j } });
+          rec.frame({ line: 'match', note: `Both words have '${a[i - 1]}' here, so this letter needs no edit: the cost is the same as before both letters (${dp[i][j]}).`, panels: view({ [`${i},${j}`]: 'found', [`${i - 1},${j - 1}`]: 'compare' }), vars: { i, j } });
         } else {
           const rep = dp[i - 1][j - 1];
           const del = dp[i - 1][j];
           const ins = dp[i][j - 1];
           dp[i][j] = 1 + Math.min(rep, del, ins);
           rec.write();
-          rec.frame({ line: 'edit', note: `'${a[i - 1]}' vs '${b[j - 1]}': replace ${rep}, delete ${del}, insert ${ins}. Cheapest + 1 = ${dp[i][j]}.`, panels: view({ [`${i},${j}`]: 'active', [`${i - 1},${j - 1}`]: 'compare', [`${i - 1},${j}`]: 'compare', [`${i},${j - 1}`]: 'compare' }), vars: { i, j } });
+          rec.frame({ line: 'edit', note: `'${a[i - 1]}' and '${b[j - 1]}' differ, so one edit is needed. Replace the letter (diagonal, ${rep}), delete it (above, ${del}) or insert one (left, ${ins}). Pick the cheapest neighbour and add 1 = ${dp[i][j]}.`, panels: view({ [`${i},${j}`]: 'active', [`${i - 1},${j - 1}`]: 'compare', [`${i - 1},${j}`]: 'compare', [`${i},${j - 1}`]: 'compare' }), vars: { i, j } });
         }
       }
     }
-    rec.frame({ line: 'done', note: `The edit distance is ${dp[m][n]}.`, panels: view({ [`${m},${n}`]: 'done' }), vars: { answer: dp[m][n] } });
+    rec.frame({ line: 'done', note: `The fewest edits is ${dp[m][n]}. We filled ${m * n} cells; each one only looked at three neighbours that were already filled.`, panels: view({ [`${m},${n}`]: 'done' }), vars: { answer: dp[m][n] } });
     return dp[m][n];
   },
   reference({ a, b }) {

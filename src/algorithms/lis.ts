@@ -28,8 +28,8 @@ export const lis: AlgoDef<In> = {
   ],
   presets: [
     { label: '10 9 2 5 3 7 101 18', input: { arr: [10, 9, 2, 5, 3, 7, 101, 18] } },
-    { label: 'Strictly decreasing', input: { arr: [5, 4, 3, 2, 1] } },
-    { label: 'All equal', input: { arr: [4, 4, 4, 4] } },
+    { label: 'What if it only goes down?', input: { arr: [5, 4, 3, 2, 1] } },
+    { label: 'What if all are equal?', input: { arr: [4, 4, 4, 4] } },
     { label: 'Single element', input: { arr: [7] } },
   ],
   random: (rng) => ({ arr: Array.from({ length: randInt(rng, 1, 9) }, () => randInt(rng, 0, 9)) }),
@@ -40,10 +40,10 @@ export const lis: AlgoDef<In> = {
     const dp: number[] = Array(n).fill(1);
     let best = 1;
     const view = (nm: Record<number, 'active' | 'compare' | 'found' | 'dim'>, dm: Record<number, 'active' | 'done'>) => [
-      { kind: 'array' as const, title: 'arr', items: arr, marks: nm },
-      { kind: 'array' as const, title: 'dp[i] = longest increasing subsequence ending at i', items: dp, marks: dm },
+      { kind: 'array' as const, title: 'The sequence', items: arr, marks: nm },
+      { kind: 'array' as const, title: 'Longest rising run that ends at each position', items: dp, marks: dm },
     ];
-    rec.frame({ line: 'init', note: 'Each element alone is an increasing subsequence of length 1.', panels: view({}, {}), vars: { n } });
+    rec.frame({ line: 'init', note: 'Every number on its own is a rising run of length 1, so every cell starts at 1. Now we let each number try to extend an earlier run.', panels: view({}, {}), vars: { n } });
     for (let i = 0; i < n; i++) {
       const nm: Record<number, 'active' | 'compare' | 'found' | 'dim'> = { [i]: 'active' };
       let from = -1;
@@ -56,11 +56,11 @@ export const lis: AlgoDef<In> = {
       }
       rec.write();
       if (from >= 0) nm[from] = 'found';
-      rec.frame({ line: 'scan', note: from >= 0 ? `arr[${i}] = ${arr[i]} extends the best smaller earlier value arr[${from}] = ${arr[from]} (dp ${dp[from]}), so dp[${i}] = ${dp[i]}.` : `No earlier value is smaller than ${arr[i]}, so dp[${i}] stays 1.`, panels: view(nm, { [i]: 'active' }), vars: { i, best: Math.max(best, dp[i]) } });
+      rec.frame({ line: 'scan', note: from >= 0 ? `${arr[i]} can be added after any earlier smaller number (highlighted). The best one to extend is ${arr[from]}, whose run has length ${dp[from]}, so the run ending at ${arr[i]} has length ${dp[i]}.` : `Nothing before ${arr[i]} is smaller (all dimmed), so it cannot extend any run and starts its own at length 1.`, panels: view(nm, { [i]: 'active' }), vars: { i, best: Math.max(best, dp[i]) } });
       best = Math.max(best, dp[i]);
-      rec.frame({ line: 'best', note: `Running maximum over all endings is ${best}.`, panels: view({ [i]: 'active' }, { [i]: 'done' }), vars: { i, best } });
+      rec.frame({ line: 'best', note: `The answer could end anywhere, so we keep the best run seen so far: ${best}.`, panels: view({ [i]: 'active' }, { [i]: 'done' }), vars: { i, best } });
     }
-    rec.frame({ line: 'done', note: `The longest increasing subsequence has length ${best}.`, panels: view({}, {}), vars: { answer: best } });
+    rec.frame({ line: 'done', note: `The longest rising run has length ${best}. Each number looked back at the earlier ones once, ${(n * (n - 1)) / 2} comparisons in all, instead of testing all ${2 ** n} subsequences.`, panels: view({}, {}), vars: { answer: best } });
     return best;
   },
   reference({ arr }) {

@@ -28,8 +28,8 @@ export const lcs: AlgoDef<In> = {
   ],
   presets: [
     { label: 'ABCBDAB / BDCABA', input: { a: 'ABCBDAB', b: 'BDCABA' } },
-    { label: 'No common letters', input: { a: 'ABC', b: 'XYZ' } },
-    { label: 'Identical', input: { a: 'ALGO', b: 'ALGO' } },
+    { label: 'What if nothing is shared?', input: { a: 'ABC', b: 'XYZ' } },
+    { label: 'What if the words are identical?', input: { a: 'ALGO', b: 'ALGO' } },
     { label: 'One empty-ish', input: { a: 'A', b: 'BAB' } },
   ],
   random: (rng) => {
@@ -46,22 +46,22 @@ export const lcs: AlgoDef<In> = {
     const n = b.length;
     const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
     const view = (marks: Record<string, Mark>) => [{
-      kind: 'table' as const, title: 'dp[i][j] = LCS length of a[0..i) and b[0..j)',
+      kind: 'table' as const, title: 'Longest shared run using the first i letters of one word and the first j of the other',
       rowLabels: ['', ...a.split('')], colLabels: ['', ...b.split('')],
       cells: dp.map((r) => [...r]), marks,
     }];
-    rec.frame({ line: 'init', note: `Row 0 and column 0 are the empty prefix, so they are 0. Now fill the ${m} x ${n} grid row by row.`, panels: view({}), vars: { m, n } });
+    rec.frame({ line: 'init', note: `Each cell asks: how long a common subsequence can the first few letters of each word share? With zero letters on either side the answer is 0, so the border is 0.`, panels: view({}), vars: { m, n } });
     for (let i = 1; i <= m; i++) {
       for (let j = 1; j <= n; j++) {
         rec.compare();
         if (a[i - 1] === b[j - 1]) {
           dp[i][j] = dp[i - 1][j - 1] + 1;
           rec.write();
-          rec.frame({ line: 'match', note: `'${a[i - 1]}' = '${b[j - 1]}': extend the diagonal. dp[${i}][${j}] = ${dp[i - 1][j - 1]} + 1 = ${dp[i][j]}.`, panels: view({ [`${i},${j}`]: 'found', [`${i - 1},${j - 1}`]: 'compare' }), vars: { i, j } });
+          rec.frame({ line: 'match', note: `Both words have '${a[i - 1]}' here, so this letter can join the shared run. Take the best result from before either letter (the diagonal cell, ${dp[i - 1][j - 1]}) and add 1 = ${dp[i][j]}.`, panels: view({ [`${i},${j}`]: 'found', [`${i - 1},${j - 1}`]: 'compare' }), vars: { i, j } });
         } else {
           dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
           rec.write();
-          rec.frame({ line: 'skip', note: `'${a[i - 1]}' differs from '${b[j - 1]}': take the better of above (${dp[i - 1][j]}) and left (${dp[i][j - 1]}) = ${dp[i][j]}.`, panels: view({ [`${i},${j}`]: 'active', [`${i - 1},${j}`]: 'compare', [`${i},${j - 1}`]: 'compare' }), vars: { i, j } });
+          rec.frame({ line: 'skip', note: `'${a[i - 1]}' and '${b[j - 1]}' differ, so at most one of them can be in the shared run. Drop one letter or the other, and keep the better result: above (${dp[i - 1][j]}) or left (${dp[i][j - 1]}) gives ${dp[i][j]}.`, panels: view({ [`${i},${j}`]: 'active', [`${i - 1},${j}`]: 'compare', [`${i},${j - 1}`]: 'compare' }), vars: { i, j } });
         }
       }
     }
@@ -75,8 +75,8 @@ export const lcs: AlgoDef<In> = {
       else if (dp[i - 1][j] >= dp[i][j - 1]) i--;
       else j--;
     }
-    rec.frame({ line: 'trace', note: `Trace back from the corner: each diagonal step on a match picks a letter. Subsequence: "${picked.reverse().join('')}".`, panels: view(path), vars: { length: dp[m][n] } });
-    rec.frame({ line: 'done', note: `LCS length is ${dp[m][n]}.`, panels: view(path), vars: { length: dp[m][n] } });
+    rec.frame({ line: 'trace', note: `To see which letters were shared, walk back from the corner: every diagonal step is a letter both words use. Shared letters: "${picked.reverse().join('')}".`, panels: view(path), vars: { length: dp[m][n] } });
+    rec.frame({ line: 'done', note: `The longest common subsequence has length ${dp[m][n]}. We filled ${m * n} cells; trying every subsequence of one word would mean ${2 ** m} candidates.`, panels: view(path), vars: { length: dp[m][n] } });
     return dp[m][n];
   },
   reference({ a, b }) {

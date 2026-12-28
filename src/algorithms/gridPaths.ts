@@ -28,8 +28,8 @@ export const gridPaths: AlgoDef<In> = {
   presets: [
     { label: '3x3, centre blocked', input: { rows: 3, cols: 3, blocked: [[1, 1]] } },
     { label: '3x4 open', input: { rows: 3, cols: 4, blocked: [] } },
-    { label: 'Wall blocks the way', input: { rows: 3, cols: 3, blocked: [[0, 1], [1, 0]] } },
-    { label: 'Start blocked', input: { rows: 2, cols: 2, blocked: [[0, 0]] } },
+    { label: 'What if walls cut the way?', input: { rows: 3, cols: 3, blocked: [[0, 1], [1, 0]] } },
+    { label: 'What if the start is blocked?', input: { rows: 2, cols: 2, blocked: [[0, 0]] } },
   ],
   random: (rng) => {
     const rows = randInt(rng, 1, 5);
@@ -46,23 +46,23 @@ export const gridPaths: AlgoDef<In> = {
       const m: Record<string, Mark> = { ...marks };
       for (const k of wall) if (!m[k]) m[k] = 'dim';
       return [{
-        kind: 'table' as const, title: 'dp[r][c] = paths to (r, c); X = blocked',
+        kind: 'table' as const, title: 'Number of ways to reach each square (X = blocked)',
         rowLabels: Array.from({ length: rows }, (_, r) => r), colLabels: Array.from({ length: cols }, (_, c) => c),
         cells: dp.map((row, r) => row.map((x, c) => (wall.has(`${r},${c}`) ? 'X' : x))), marks: m,
       }];
     };
-    rec.frame({ line: 'init', note: wall.has('0,0') ? 'The start is blocked, so there are no paths at all.' : 'One way to stand on the start: begin there.', panels: view({}), vars: { rows, cols } });
+    rec.frame({ line: 'init', note: wall.has('0,0') ? 'The start itself is blocked, so no path can even begin.' : 'There is exactly one way to be at the start: begin there. Every other square will be filled from squares we already know.', panels: view({}), vars: { rows, cols } });
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         rec.compare();
         const key = `${r},${c}`;
         if (wall.has(key)) {
           dp[r][c] = 0;
-          rec.frame({ line: 'block', note: `(${r}, ${c}) is blocked: no path can pass through it, so it holds 0.`, panels: view({ [key]: 'swap' }), vars: { r, c } });
+          rec.frame({ line: 'block', note: `This square is blocked, so no path can go through it. It counts 0, and squares next to it get nothing from it.`, panels: view({ [key]: 'swap' }), vars: { r, c } });
         } else if (r === 0 && c === 0) {
           dp[r][c] = 1;
           rec.write();
-          rec.frame({ line: 'init', note: 'Start cell: 1 path.', panels: view({ [key]: 'found' }), vars: { r, c } });
+          rec.frame({ line: 'init', note: 'The start square: 1 way to be here.', panels: view({ [key]: 'found' }), vars: { r, c } });
         } else {
           const up = r > 0 ? dp[r - 1][c] : 0;
           const left = c > 0 ? dp[r][c - 1] : 0;
@@ -71,11 +71,11 @@ export const gridPaths: AlgoDef<In> = {
           const mk: Record<string, Mark> = { [key]: 'found' };
           if (r > 0) mk[`${r - 1},${c}`] = 'compare';
           if (c > 0) mk[`${r},${c - 1}`] = 'compare';
-          rec.frame({ line: 'sum', note: `(${r}, ${c}) is reached from above (${up}) or from the left (${left}): ${dp[r][c]} paths.`, panels: view(mk), vars: { r, c } });
+          rec.frame({ line: 'sum', note: `You can only arrive from the square above (${up} ways) or the square to the left (${left} ways), and both are already filled. So this square has ${up} + ${left} = ${dp[r][c]} ways.`, panels: view(mk), vars: { r, c } });
         }
       }
     }
-    rec.frame({ line: 'done', note: `${dp[rows - 1][cols - 1]} distinct paths reach the bottom-right.`, panels: view({ [`${rows - 1},${cols - 1}`]: 'done' }), vars: { answer: dp[rows - 1][cols - 1] } });
+    rec.frame({ line: 'done', note: `${dp[rows - 1][cols - 1]} different paths reach the bottom-right corner. We filled ${rows * cols} squares instead of walking every path one by one.`, panels: view({ [`${rows - 1},${cols - 1}`]: 'done' }), vars: { answer: dp[rows - 1][cols - 1] } });
     return dp[rows - 1][cols - 1];
   },
   reference({ rows, cols, blocked }) {

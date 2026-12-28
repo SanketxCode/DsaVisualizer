@@ -26,9 +26,9 @@ export const coinChange: AlgoDef<In> = {
     { key: 'done', text: 'return dp[amount] === inf ? -1 : dp[amount];' },
   ],
   presets: [
-    { label: 'Greedy fails: 1,3,4 -> 6', input: { coins: [1, 3, 4], amount: 6 } },
-    { label: '1,2,5 -> 11', input: { coins: [1, 2, 5], amount: 11 } },
-    { label: 'Impossible: 2 -> 3', input: { coins: [2], amount: 3 } },
+    { label: 'What if greedy? Coins 1,3,4 make 6', input: { coins: [1, 3, 4], amount: 6 } },
+    { label: 'Normal: coins 1,2,5 make 11', input: { coins: [1, 2, 5], amount: 11 } },
+    { label: 'What if impossible? Only coin 2, make 3', input: { coins: [2], amount: 3 } },
     { label: 'Amount zero', input: { coins: [5, 7], amount: 0 } },
   ],
   random: (rng) => {
@@ -42,24 +42,31 @@ export const coinChange: AlgoDef<In> = {
     const INF = Infinity;
     const dp: number[] = Array(amount + 1).fill(INF);
     dp[0] = 0;
-    const view = (marks: Record<number, 'active' | 'compare' | 'done' | 'found'>) => [{ kind: 'array' as const, title: 'dp[a] = fewest coins for amount a (inf = unreachable)', items: dp.map((x) => (x === INF ? '\u221e' : x)), marks }];
-    rec.frame({ line: 'init', note: `Zero coins make amount 0. Every other amount starts unreachable. Coins: [${coins.join(', ')}].`, panels: view({ 0: 'done' }), vars: { amount } });
+    const view = (marks: Record<number, 'active' | 'compare' | 'done' | 'found' | 'dim'>) => [{ kind: 'array' as const, title: 'Fewest coins needed to make each amount (\u221e = impossible)', items: dp.map((x) => (x === INF ? '\u221e' : x)), marks }];
+    rec.frame({ line: 'init', note: `We build the answer from small amounts up. Amount 0 needs zero coins, and everything else is unknown for now. Coins available: ${coins.join(', ')}.`, panels: view({ 0: 'done' }), vars: { amount } });
+    let lookups = 0;
     for (let a = 1; a <= amount; a++) {
-      const marks: Record<number, 'active' | 'compare' | 'done' | 'found'> = { [a]: 'active' };
+      const marks: Record<number, 'active' | 'compare' | 'done' | 'found' | 'dim'> = { [a]: 'active' };
       let bestCoin = -1;
       for (const c of coins) {
         rec.compare();
+        if (c <= a) lookups++;
         if (c <= a && dp[a - c] !== INF) {
           marks[a - c] = 'compare';
           if (dp[a - c] + 1 < dp[a]) { dp[a] = dp[a - c] + 1; bestCoin = c; }
         }
       }
       rec.write();
-      if (dp[a] === INF) rec.frame({ line: 'unreach', note: `No coin leaves a reachable remainder for ${a}, so dp[${a}] stays unreachable.`, panels: view(marks), vars: { a } });
-      else rec.frame({ line: 'try', note: `Amount ${a}: best last coin is ${bestCoin}, leaving ${a - bestCoin} (needs ${dp[a - bestCoin]} coins), so dp[${a}] = ${dp[a]}.`, panels: view({ ...marks, [a]: 'found' }), vars: { a, coin: bestCoin } });
+      const opts = coins.filter((c) => c <= a && dp[a - c] !== INF).map((c) => `${c} (leaves ${a - c}, which needs ${dp[a - c]})`);
+      if (dp[a] === INF) rec.frame({ line: 'unreach', note: `For amount ${a}, no coin leaves an amount we can make, so ${a} is impossible with these coins.`, panels: view(marks), vars: { a } });
+      else rec.frame({ line: 'try', note: `To make ${a}, try each coin as the last one: ${opts.join(', ')}. The best is coin ${bestCoin}, so ${a} needs ${dp[a]} coin${dp[a] === 1 ? '' : 's'}. We only look at amounts already filled in.`, panels: view({ ...marks, [a]: 'found' }), vars: { a, coin: bestCoin } });
     }
     const ans = dp[amount] === INF ? -1 : dp[amount];
-    rec.frame({ line: 'done', note: ans === -1 ? `Amount ${amount} cannot be formed, return -1.` : `The fewest coins for ${amount} is ${ans}.`, panels: view({ [amount]: ans === -1 ? 'active' : 'done' }), vars: { answer: ans } });
+    let rem = amount;
+    let gc = 0;
+    for (const c of [...coins].sort((x, y) => y - x)) { const k = Math.floor(rem / c); gc += k; rem -= k * c; }
+    const greedy = rem === 0 ? gc : -1;
+    rec.frame({ line: 'done', note: ans === -1 ? `Amount ${amount} cannot be formed with these coins.` : `The fewest coins for ${amount} is ${ans}. We filled ${amount} cells (${lookups} lookups) instead of trying every possible combination of coins.${greedy !== ans ? ` Taking the biggest coin each time would have given ${greedy === -1 ? 'no answer' : greedy + ' coins'}, so greedy is not safe here.` : ''}`, panels: view({ [amount]: ans === -1 ? 'active' : 'done' }), vars: { answer: ans } });
     return ans;
   },
   reference({ coins, amount }) {

@@ -27,7 +27,7 @@ export const knapsack01: AlgoDef<In> = {
     { key: 'done', text: 'return dp[n][cap];' },
   ],
   presets: [
-    { label: 'Greedy fails (cap 10)', input: { w: [6, 5, 5], v: [13, 10, 10], cap: 10 } },
+    { label: 'What if greedy? It loses here (room 10)', input: { w: [6, 5, 5], v: [13, 10, 10], cap: 10 } },
     { label: 'Classic', input: { w: [1, 3, 4, 5], v: [1, 4, 5, 7], cap: 7 } },
     { label: 'Single item fits', input: { w: [3], v: [5], cap: 4 } },
     { label: 'Nothing fits / zero cap', input: { w: [4, 5], v: [9, 9], cap: 3 } },
@@ -41,11 +41,11 @@ export const knapsack01: AlgoDef<In> = {
     const n = w.length;
     const dp: number[][] = Array.from({ length: n + 1 }, () => Array(cap + 1).fill(0));
     const view = (marks: Record<string, Mark>) => [{
-      kind: 'table' as const, title: 'dp[i][c] = best value from first i items with capacity c',
+      kind: 'table' as const, title: 'Best value using the first i items with capacity c',
       rowLabels: ['none', ...w.map((x, k) => `#${k + 1} w${x} v${v[k]}`)], colLabels: Array.from({ length: cap + 1 }, (_, c) => c),
       cells: dp.map((r) => [...r]), marks,
     }];
-    rec.frame({ line: 'init', note: `Row 0 means no items, so every capacity is worth 0. Capacity runs 0..${cap}.`, panels: view({}), vars: { n, cap } });
+    rec.frame({ line: 'init', note: `Each cell answers: what is the best value if we may only use the first few items and have this much room? With no items, every capacity is worth 0.`, panels: view({}), vars: { n, cap } });
     for (let i = 1; i <= n; i++) {
       for (let c = 0; c <= cap; c++) {
         rec.compare();
@@ -54,15 +54,15 @@ export const knapsack01: AlgoDef<In> = {
         dp[i][c] = dp[i - 1][c];
         rec.write();
         if (wi > c) {
-          rec.frame({ line: 'skip', note: `Item ${i} weighs ${wi} > capacity ${c}, so it cannot be taken. dp[${i}][${c}] = dp[${i - 1}][${c}] = ${dp[i][c]}.`, panels: view({ [`${i},${c}`]: 'active', [`${i - 1},${c}`]: 'compare' }), vars: { i, c } });
+          rec.frame({ line: 'skip', note: `Item ${i} is too heavy for room ${c}, so the only choice is to skip it: copy the answer from the row above (${dp[i][c]}).`, panels: view({ [`${i},${c}`]: 'active', [`${i - 1},${c}`]: 'compare' }), vars: { i, c } });
           continue;
         }
         const takeVal = dp[i - 1][c - wi] + vi;
         if (takeVal > dp[i][c]) {
           dp[i][c] = takeVal;
-          rec.frame({ line: 'take', note: `Taking item ${i} gives dp[${i - 1}][${c - wi}] + ${vi} = ${takeVal}, better than skipping (${dp[i - 1][c]}). dp[${i}][${c}] = ${takeVal}.`, panels: view({ [`${i},${c}`]: 'found', [`${i - 1},${c - wi}`]: 'compare', [`${i - 1},${c}`]: 'dim' }), vars: { i, c } });
+          rec.frame({ line: 'take', note: `Two choices: skip item ${i} (keep ${dp[i - 1][c]}) or take it (its value ${vi} plus the best we could do with the leftover room, ${dp[i - 1][c - wi]}). Taking wins with ${takeVal}. Both numbers come from the row above, already filled.`, panels: view({ [`${i},${c}`]: 'found', [`${i - 1},${c - wi}`]: 'compare', [`${i - 1},${c}`]: 'dim' }), vars: { i, c } });
         } else {
-          rec.frame({ line: 'skip', note: `Taking gives ${takeVal}, skipping gives ${dp[i - 1][c]}. Skipping is at least as good, so dp[${i}][${c}] = ${dp[i][c]}.`, panels: view({ [`${i},${c}`]: 'active', [`${i - 1},${c}`]: 'compare', [`${i - 1},${c - wi}`]: 'dim' }), vars: { i, c } });
+          rec.frame({ line: 'skip', note: `Two choices: take item ${i} for ${takeVal} or skip it for ${dp[i - 1][c]}. Skipping is at least as good, so this cell is ${dp[i][c]}.`, panels: view({ [`${i},${c}`]: 'active', [`${i - 1},${c}`]: 'compare', [`${i - 1},${c - wi}`]: 'dim' }), vars: { i, c } });
         }
       }
     }
@@ -72,10 +72,10 @@ export const knapsack01: AlgoDef<In> = {
     const chosen: number[] = [];
     for (const k of order) if (w[k] <= rem) { rem -= w[k]; gv += v[k]; chosen.push(k + 1); }
     rec.frame({
-      line: 'greedy', note: `For contrast, greedy by value/weight ratio takes items [${chosen.join(', ')}] for value ${gv}. The DP optimum is ${dp[n][cap]}${gv < dp[n][cap] ? ', so greedy is wrong here' : ' (greedy happens to tie on this input)'}.`,
+      line: 'greedy', note: `What if we were greedy and always grabbed the best value-for-weight item that fits? That picks items ${chosen.join(', ') || 'none'} for ${gv}. The table found ${dp[n][cap]}${gv < dp[n][cap] ? ', so greedy loses: a good-looking choice now can block a better combination later' : ' (greedy happens to tie on this input)'}.`,
       panels: [{ kind: 'bars', title: 'Greedy vs DP optimum', items: [gv, dp[n][cap]], marks: { 0: gv < dp[n][cap] ? 'swap' : 'found', 1: 'done' } }], vars: { greedy: gv, optimum: dp[n][cap] },
     });
-    rec.frame({ line: 'done', note: `The best value is dp[${n}][${cap}] = ${dp[n][cap]}.`, panels: view({ [`${n},${cap}`]: 'done' }), vars: { answer: dp[n][cap] } });
+    rec.frame({ line: 'done', note: `The bottom-right cell is the answer: best value ${dp[n][cap]}. We filled ${n * (cap + 1)} cells instead of trying all ${2 ** n} ways to choose items.`, panels: view({ [`${n},${cap}`]: 'done' }), vars: { answer: dp[n][cap] } });
     return dp[n][cap];
   },
   reference({ w, v, cap }) {
