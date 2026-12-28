@@ -44,7 +44,7 @@ export const wordBreak: AlgoDef<In> = {
       { kind: 'array' as const, title: 's', items: s.split(''), marks: cm },
       { kind: 'array' as const, title: 'dp[i] = prefix of length i is breakable', items: dp.map((x) => (x ? 'T' : 'F')), marks },
     ];
-    rec.frame({ line: 'init', note: `Dictionary: ${[...set].join(', ')}. The empty prefix is trivially breakable.`, panels: view({ 0: 'done' }), vars: { n } });
+    rec.frame({ line: 'init', note: `Each cell says whether the text up to that point can be cut into dictionary words (${[...set].join(', ')}). Nothing before the start is trivially fine.`, panels: view({ 0: 'done' }), vars: { n } });
     for (let i = 1; i <= n; i++) {
       let hit = -1;
       for (let j = 0; j < i; j++) {
@@ -54,12 +54,12 @@ export const wordBreak: AlgoDef<In> = {
       if (hit >= 0) {
         const cm: Record<number, 'active' | 'found'> = {};
         for (let k = hit; k < i; k++) cm[k] = 'found';
-        rec.frame({ line: 'split', note: `Prefix ${i}: dp[${hit}] is true and "${s.slice(hit, i)}" is a word, so dp[${i}] = true.`, panels: view({ [i]: 'found', [hit]: 'compare' }, cm), vars: { i, j: hit } });
+        rec.frame({ line: 'split', note: `The text up to here can be broken: everything before the cut (marked) was already fine, and what is left, "${s.slice(hit, i)}", is a word.`, panels: view({ [i]: 'found', [hit]: 'compare' }, cm), vars: { i, j: hit } });
       } else {
-        rec.frame({ line: 'split', note: `Prefix ${i}: no breakable earlier prefix j is followed by a dictionary word, so dp[${i}] stays false.`, panels: view({ [i]: 'active' }), vars: { i } });
+        rec.frame({ line: 'split', note: `No earlier cut works: none of the good earlier points is followed by a dictionary word that ends here. So this point cannot be reached.`, panels: view({ [i]: 'active' }), vars: { i } });
       }
     }
-    rec.frame({ line: 'done', note: dp[n] ? 'The whole string can be segmented.' : 'The whole string cannot be segmented.', panels: view({ [n]: dp[n] ? 'done' : 'active' }), vars: { answer: dp[n] } });
+    rec.frame({ line: 'done', note: dp[n] ? 'The whole text can be cut into dictionary words.' : 'The whole text cannot be cut into dictionary words.', panels: view({ [n]: dp[n] ? 'done' : 'active' }), vars: { answer: dp[n] } });
     return dp[n];
   },
   reference({ s, dict }) {

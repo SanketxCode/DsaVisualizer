@@ -38,7 +38,7 @@ export const knapsackUnbounded: AlgoDef<In> = {
   run({ w, v, cap }, rec) {
     const dp: number[] = Array(cap + 1).fill(0);
     const view = (marks: Record<number, 'active' | 'compare' | 'found' | 'done'>) => [{ kind: 'array' as const, title: 'dp[c] = best value with weight <= c (items reusable)', items: dp, marks }];
-    rec.frame({ line: 'init', note: `With no weight allowed the value is 0. Items (weight, value): ${w.map((x, k) => `(${x}, ${v[k]})`).join(' ')}.`, panels: view({ 0: 'done' }), vars: { cap } });
+    rec.frame({ line: 'init', note: `Each cell is the best value for that much room. With no room the value is 0. Items (weight, value): ${w.map((x, k) => `(${x}, ${v[k]})`).join(' ')}, and each can be used as many times as we like.`, panels: view({ 0: 'done' }), vars: { cap } });
     for (let c = 1; c <= cap; c++) {
       const marks: Record<number, 'active' | 'compare' | 'found' | 'done'> = { [c]: 'active' };
       let best = -1;
@@ -50,7 +50,7 @@ export const knapsackUnbounded: AlgoDef<In> = {
         }
       }
       rec.write();
-      rec.frame({ line: 'try', note: best >= 0 ? `Capacity ${c}: add item ${best + 1} (w ${w[best]}, v ${v[best]}) on top of dp[${c - w[best]}] to get ${dp[c]}.` : `Capacity ${c}: nothing improves on dp[${c}] = ${dp[c]} (no item fits, or none beats it).`, panels: view({ ...marks, [c]: 'found' }), vars: { c } });
+      rec.frame({ line: 'try', note: best >= 0 ? `Room ${c}: the best last item to add is #${best + 1}. It leaves ${c - w[best]} of room, already solved, so the value is ${dp[c]}. The item can be reused because the smaller cell may already contain it.` : `Room ${c}: no item improves on what we already have (${dp[c]}).`, panels: view({ ...marks, [c]: 'found' }), vars: { c } });
     }
     rec.frame({ line: 'done', note: `Best value is ${dp[cap]}.`, panels: view({ [cap]: 'done' }), vars: { answer: dp[cap] } });
     return dp[cap];

@@ -43,7 +43,7 @@ export const matrixChain: AlgoDef<In> = {
       rowLabels: labels, colLabels: labels, cells: dp.slice(1).map((r, i) => r.slice(1).map((x, j) => (j < i ? '' : x))), marks,
     }];
     const key = (i: number, j: number) => `${i - 1},${j - 1}`;
-    rec.frame({ line: 'init', note: `Matrix M_k is ${d.slice(0, n).map((x, k) => `${x}x${d[k + 1]}`).join(', ')}. A single matrix needs 0 multiplications.`, panels: view(Object.fromEntries(labels.map((_, k) => [`${k},${k}`, 'done' as Mark]))), vars: { n } });
+    rec.frame({ line: 'init', note: `Matrix M_k is ${d.slice(0, n).map((x, k) => `${x}x${d[k + 1]}`).join(', ')}. A single matrix needs no multiplication, so those cells are 0. Longer chains are built by joining two shorter chains we already solved.`, panels: view(Object.fromEntries(labels.map((_, k) => [`${k},${k}`, 'done' as Mark]))), vars: { n } });
     for (let len = 2; len <= n; len++) {
       for (let i = 1; i + len - 1 <= n; i++) {
         const j = i + len - 1;
@@ -60,10 +60,10 @@ export const matrixChain: AlgoDef<In> = {
         mk[key(i, j)] = 'found';
         mk[key(i, bk)] = 'compare';
         mk[key(bk + 1, j)] = 'compare';
-        rec.frame({ line: 'split', note: `M${i}..M${j}: best split after M${bk}: ${dp[i][bk]} + ${dp[bk + 1][j]} + ${d[i - 1]}*${d[bk]}*${d[j]} = ${best}.`, panels: view(mk), vars: { i, j, k: bk } });
+        rec.frame({ line: 'split', note: `To multiply matrices ${i} to ${j}, the last multiplication joins a left part and a right part. We try every place to cut and keep the cheapest: cutting after ${bk} costs the left part (${dp[i][bk]}) plus the right part (${dp[bk + 1][j]}) plus joining them (${d[i - 1]}x${d[bk]}x${d[j]}), total ${best}.`, panels: view(mk), vars: { i, j, k: bk } });
       }
     }
-    rec.frame({ line: 'done', note: `Minimum multiplications for the whole chain: ${dp[1][n]}.`, panels: view({ [key(1, n)]: 'done' }), vars: { answer: dp[1][n] } });
+    rec.frame({ line: 'done', note: `The cheapest order costs ${dp[1][n]} multiplications. The order of brackets changes the cost a lot, and the table found the best one by reusing every smaller chain.`, panels: view({ [key(1, n)]: 'done' }), vars: { answer: dp[1][n] } });
     return dp[1][n];
   },
   reference({ dims: d }) {

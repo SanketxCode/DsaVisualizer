@@ -24,22 +24,22 @@ export const climbingStairs: AlgoDef<In> = {
     { key: 'step', text: '  dp[i] = dp[i-1] + dp[i-2];' },
     { key: 'done', text: 'return dp[n];' },
   ],
-  presets: [{ label: 'n = 5', input: { n: 5 } }, { label: 'n = 1', input: { n: 1 } }, { label: 'n = 2', input: { n: 2 } }, { label: 'n = 10', input: { n: 10 } }],
+  presets: [{ label: 'n = 5', input: { n: 5 } }, { label: 'Just one step', input: { n: 1 } }, { label: 'n = 2', input: { n: 2 } }, { label: 'n = 10', input: { n: 10 } }],
   random: (rng) => ({ n: randInt(rng, 1, 12) }),
   format: (i) => `n=${i.n}`,
   parse: (t) => { const n = Number(t.replace(/\D/g, '')); return n >= 1 && n <= 15 ? { n } : null; },
   run({ n }, rec) {
     const dp: (number | null)[] = Array(n + 1).fill(null);
-    const view = (marks: Record<number, 'active' | 'compare' | 'done'>) => [{ kind: 'array' as const, title: 'dp[i] = ways to reach step i', items: dp.map((x) => (x === null ? '?' : x)), marks }];
+    const view = (marks: Record<number, 'active' | 'compare' | 'done'>) => [{ kind: 'array' as const, title: 'Number of different ways to reach each step', items: dp.map((x) => (x === null ? '?' : x)), marks }];
     dp[0] = 1;
     dp[1] = 1;
-    rec.frame({ line: 'init', note: 'One way to be on the ground (do nothing) and one way to reach step 1 (a single 1-step).', panels: view({ 0: 'done', 1: 'done' }), vars: { n } });
+    rec.frame({ line: 'init', note: 'There is one way to stand on the ground (do nothing) and one way to reach step 1 (a single small step). Every later step is built from these.', panels: view({ 0: 'done', 1: 'done' }), vars: { n } });
     for (let i = 2; i <= n; i++) {
       dp[i] = (dp[i - 1] as number) + (dp[i - 2] as number);
       rec.write();
-      rec.frame({ line: 'step', note: `Reach step ${i} from step ${i - 1} (${dp[i - 1]} ways, then a 1-step) or from step ${i - 2} (${dp[i - 2]} ways, then a 2-step): ${dp[i]}.`, panels: view({ [i]: 'active', [i - 1]: 'compare', [i - 2]: 'compare' }), vars: { i } });
+      rec.frame({ line: 'step', note: `The last move into step ${i} is either one step up from step ${i - 1} (${dp[i - 1]} ways to get there) or two steps up from step ${i - 2} (${dp[i - 2]} ways). Those two cells are already filled, so we just add them: ${dp[i]}.`, panels: view({ [i]: 'active', [i - 1]: 'compare', [i - 2]: 'compare' }), vars: { i } });
     }
-    rec.frame({ line: 'done', note: `There are ${dp[n]} ways to climb ${n} steps.`, panels: view({ [n]: 'done' }), vars: { answer: dp[n] as number } });
+    rec.frame({ line: 'done', note: `There are ${dp[n]} ways to climb ${n} steps. We computed ${n} cells instead of listing every sequence of moves one by one.`, panels: view({ [n]: 'done' }), vars: { answer: dp[n] as number } });
     return dp[n];
   },
   reference({ n }) { const go = (k: number): number => (k < 0 ? 0 : k === 0 ? 1 : go(k - 1) + go(k - 2)); return go(n); },

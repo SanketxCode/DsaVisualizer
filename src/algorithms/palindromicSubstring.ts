@@ -45,7 +45,7 @@ export const palindromicSubstring: AlgoDef<In> = {
     }];
     for (let i = 0; i < n; i++) dp[i][i] = true;
     rec.write(n);
-    rec.frame({ line: 'single', note: 'Every single character is a palindrome. Longer substrings depend on shorter ones, so fill by increasing length.', panels: view(Object.fromEntries(s.split('').map((_, i) => [`${i},${i}`, 'done' as Mark]))), vars: { best } });
+    rec.frame({ line: 'single', note: 'A single letter always reads the same both ways. A longer piece is a palindrome only if its two end letters match and the piece inside is a palindrome, so we fill from short pieces to long ones.', panels: view(Object.fromEntries(s.split('').map((_, i) => [`${i},${i}`, 'done' as Mark]))), vars: { best } });
     for (let len = 2; len <= n; len++) {
       for (let i = 0; i + len <= n; i++) {
         const j = i + len - 1;
@@ -57,11 +57,11 @@ export const palindromicSubstring: AlgoDef<In> = {
         if (len > 2) mk[`${i + 1},${j - 1}`] = 'compare';
         if (dp[i][j] && len > best) { best = len; start = i; }
         const why = s[i] !== s[j] ? `'${s[i]}' differs from '${s[j]}'` : len === 2 ? `'${s[i]}' = '${s[j]}' and nothing sits between them` : `ends match and the inside s[${i + 1}..${j - 1}] is ${inner ? '' : 'not '}a palindrome`;
-        rec.frame({ line: 'check', note: `"${s.slice(i, j + 1)}": ${why}, so ${dp[i][j] ? 'it is a palindrome' : 'it is not'}.`, panels: view(mk), vars: { i, j, best } });
-        if (dp[i][j] && len === best) rec.frame({ line: 'track', note: `New longest palindrome so far: "${s.slice(start, start + best)}" (length ${best}).`, panels: view({ [`${i},${j}`]: 'done' }), vars: { best, start } });
+        rec.frame({ line: 'check', note: `"${s.slice(i, j + 1)}": ${why}, so ${dp[i][j] ? 'it reads the same both ways' : 'it does not'}.`, panels: view(mk), vars: { i, j, best } });
+        if (dp[i][j] && len === best) rec.frame({ line: 'track', note: `New longest so far: "${s.slice(start, start + best)}" (${best} letters).`, panels: view({ [`${i},${j}`]: 'done' }), vars: { best, start } });
       }
     }
-    rec.frame({ line: 'done', note: `Longest palindromic substring: "${s.slice(start, start + best)}" (length ${best}).`, panels: view({ [`${start},${start + best - 1}`]: 'done' }), vars: { answer: best } });
+    rec.frame({ line: 'done', note: `The longest palindrome is "${s.slice(start, start + best)}" (${best} letters), found by checking each piece once using the smaller piece inside it.`, panels: view({ [`${start},${start + best - 1}`]: 'done' }), vars: { answer: best } });
     return best;
   },
   reference({ s }) {

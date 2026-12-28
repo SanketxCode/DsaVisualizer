@@ -35,13 +35,13 @@ export const bitsCounting: AlgoDef<In> = {
       { kind: 'array' as const, title: 'binary of k', items: Array.from({ length: n + 1 }, (_, k) => k.toString(2)) },
       { kind: 'array' as const, title: 'ones[k] = number of 1 bits in k', items: ones.map((x) => (x === null ? '?' : x)), marks },
     ];
-    rec.frame({ line: 'init', note: 'Zero has no set bits.', panels: view({ 0: 'done' }), vars: { n } });
+    rec.frame({ line: 'init', note: 'Zero has no 1-bits. Every other number is built from a smaller number we already counted.', panels: view({ 0: 'done' }), vars: { n } });
     for (let i = 1; i <= n; i++) {
       ones[i] = (ones[i >> 1] as number) + (i & 1);
       rec.write();
-      rec.frame({ line: 'dp', note: `${i} = ${i.toString(2)}: drop the last bit to get ${i >> 1} (${(ones[i >> 1])} ones), then add the dropped bit ${i & 1}. ones[${i}] = ${ones[i]}.`, panels: view({ [i]: 'active', [i >> 1]: 'compare' }), vars: { i } });
+      rec.frame({ line: 'dp', note: `${i} is ${i.toString(2)} in binary. Chop off the last bit and what is left is ${i >> 1}, already counted (${ones[i >> 1]} ones). Add the chopped bit (${i & 1}) and we get ${ones[i]}, with no need to look at the bits again.`, panels: view({ [i]: 'active', [i >> 1]: 'compare' }), vars: { i } });
     }
-    rec.frame({ line: 'done', note: 'All popcounts computed in one pass.', panels: view({}), vars: { n } });
+    rec.frame({ line: 'done', note: `Done: every number up to ${n} counted in a single pass, each by reusing a smaller one.`, panels: view({}), vars: { n } });
     return ones;
   },
   reference({ n }) { return Array.from({ length: n + 1 }, (_, k) => k.toString(2).replace(/0/g, '').length); },

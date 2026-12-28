@@ -26,7 +26,7 @@ export const greedyGasStation: AlgoDef<In> = {
   ],
   presets: [
     { label: 'Classic', input: { gas: [1, 2, 3, 4, 5], cost: [3, 4, 5, 1, 2] } },
-    { label: 'Impossible', input: { gas: [2, 3, 4], cost: [3, 4, 3] } },
+    { label: 'What if there is not enough gas?', input: { gas: [2, 3, 4], cost: [3, 4, 3] } },
     { label: 'Start at zero', input: { gas: [5, 1, 2], cost: [4, 2, 2] } },
     { label: 'Ties (all zero net)', input: { gas: [1, 1], cost: [1, 1] } },
   ],
@@ -40,17 +40,17 @@ export const greedyGasStation: AlgoDef<In> = {
       { kind: 'array' as const, title: 'cost', items: [...cost], marks },
       { kind: 'array' as const, title: 'net = gas - cost', items: [...net], marks: { ...Object.fromEntries(net.map((v, k) => [k, v < 0 ? 'swap' : 'visited'])), ...marks } as Record<number, Mark>, pointers: [{ name: 'i', index: Math.min(i, n - 1) }, { name: 'start', index: Math.min(start, n - 1) }] },
     ];
-    rec.frame({ line: 'init', note: 'Try station 0 as the start with an empty tank.', panels: view(0), vars: { tank, total, start } });
+    rec.frame({ line: 'init', note: 'Pretend the trip starts at station 0 with an empty tank, and drive forward, keeping track of the fuel in the tank.', panels: view(0), vars: { tank, total, start } });
     for (let i = 0; i < n; i++) {
       tank += net[i]; total += net[i]; rec.compare();
-      rec.frame({ line: 'net', note: `Station ${i}: gain ${gas[i]}, spend ${cost[i]} to leave, net ${net[i]}. Tank is now ${tank}; total balance ${total}.`, panels: view(i, { [i]: 'active' }), vars: { i, tank, total, start } });
+      rec.frame({ line: 'net', note: `At station ${i} we fill ${gas[i]} and spend ${cost[i]} to reach the next one, a net change of ${net[i]}. The tank now holds ${tank}.`, panels: view(i, { [i]: 'active' }), vars: { i, tank, total, start } });
       if (tank < 0) {
         start = i + 1; tank = 0;
-        rec.frame({ line: 'reset', note: `The tank went negative, so no start between the previous candidate and station ${i} can get past here (each would arrive with even less fuel). Try ${i + 1} as the new start with an empty tank.`, panels: view(i, { [i]: 'swap' }), vars: { i, tank, start } });
+        rec.frame({ line: 'reset', note: `The tank ran dry. Any start between our old start and here would have arrived with even less fuel, so none of them can work either. Skip them all and restart from station ${i + 1}.`, panels: view(i, { [i]: 'swap' }), vars: { i, tank, start } });
       }
     }
     const ans = total >= 0 ? start : -1;
-    rec.frame({ line: 'done', note: total >= 0 ? `Total balance ${total} >= 0, so a circuit exists and start ${start} completes it.` : `Total balance ${total} < 0: there is not enough gas overall, so no start works.`, panels: view(n - 1, ans >= 0 ? { [ans]: 'found' } : {}), vars: { total, start } });
+    rec.frame({ line: 'done', note: total >= 0 ? `Across the whole circle there is ${total} more fuel than needed, so a full lap is possible, and starting at station ${start} works. We only drove around once.` : `Overall the stations give ${-total} less fuel than the trip burns, so no starting point can make it.`, panels: view(n - 1, ans >= 0 ? { [ans]: 'found' } : {}), vars: { total, start } });
     return ans;
   },
   reference({ gas, cost }) {

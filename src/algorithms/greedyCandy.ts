@@ -27,7 +27,7 @@ export const greedyCandy: AlgoDef<In> = {
   ],
   presets: [
     { label: 'Classic', input: { ratings: [1, 0, 2] } },
-    { label: 'Equal neighbours', input: { ratings: [1, 2, 2] } },
+    { label: 'What if neighbours are equal?', input: { ratings: [1, 2, 2] } },
     { label: 'Valley', input: { ratings: [5, 3, 1, 3, 5] } },
     { label: 'Descending run', input: { ratings: [4, 3, 2, 1] } },
     { label: 'Single child', input: { ratings: [7] } },
@@ -42,14 +42,14 @@ export const greedyCandy: AlgoDef<In> = {
       { kind: 'bars' as const, title: 'Ratings', items: [...r], marks, pointers: p === undefined ? [] : [{ name: 'i', index: p }] },
       { kind: 'array' as const, title: 'Candies', items: [...c], marks },
     ];
-    rec.frame({ line: 'init', note: 'Everyone must get at least one candy, so start all at 1.', panels: view(), vars: { n } });
+    rec.frame({ line: 'init', note: 'Everyone needs at least one candy, so start everybody at 1. Then we fix each neighbour rule one direction at a time.', panels: view(), vars: { n } });
     for (let i = 1; i < n; i++) {
       rec.compare();
       if (r[i] > r[i - 1]) {
         c[i] = c[i - 1] + 1; rec.write();
-        rec.frame({ line: 'left', note: `Left pass: rating ${r[i]} > left neighbour ${r[i - 1]}, so child ${i} needs one more than ${c[i - 1]}: ${c[i]}.`, panels: view({ [i]: 'found', [i - 1]: 'compare' }, i), vars: { i, candy: c[i] } });
+        rec.frame({ line: 'left', note: `Looking left: this child has a higher rating than the one on the left, so they must get more candy than that neighbour: ${c[i]}.`, panels: view({ [i]: 'found', [i - 1]: 'compare' }, i), vars: { i, candy: c[i] } });
       } else {
-        rec.frame({ line: 'left', note: `Left pass: rating ${r[i]} is not above ${r[i - 1]}, so the left side forces nothing.`, panels: view({ [i]: 'dim', [i - 1]: 'compare' }, i), vars: { i, candy: c[i] } });
+        rec.frame({ line: 'left', note: `Looking left: this child is not rated higher than the left neighbour, so the left side asks for nothing extra.`, panels: view({ [i]: 'dim', [i - 1]: 'compare' }, i), vars: { i, candy: c[i] } });
       }
     }
     for (let i = n - 2; i >= 0; i--) {
@@ -57,13 +57,13 @@ export const greedyCandy: AlgoDef<In> = {
       if (r[i] > r[i + 1]) {
         const v = Math.max(c[i], c[i + 1] + 1);
         const was = c[i]; c[i] = v; rec.write();
-        rec.frame({ line: 'right', note: `Right pass: rating ${r[i]} > right neighbour ${r[i + 1]}, so child ${i} needs at least ${c[i + 1] + 1}. Keep the max with the left-pass value ${was}: ${v}.`, panels: view({ [i]: 'found', [i + 1]: 'compare' }, i), vars: { i, candy: v } });
+        rec.frame({ line: 'right', note: `Looking right: this child is rated higher than the right neighbour, so they need at least ${c[i + 1] + 1}. We keep the larger of that and what the left pass gave (${was}), so both neighbours are happy: ${v}.`, panels: view({ [i]: 'found', [i + 1]: 'compare' }, i), vars: { i, candy: v } });
       } else {
-        rec.frame({ line: 'right', note: `Right pass: rating ${r[i]} is not above ${r[i + 1]}, so the right side forces nothing.`, panels: view({ [i]: 'dim', [i + 1]: 'compare' }, i), vars: { i, candy: c[i] } });
+        rec.frame({ line: 'right', note: `Looking right: not rated higher than the right neighbour, so nothing extra is needed.`, panels: view({ [i]: 'dim', [i + 1]: 'compare' }, i), vars: { i, candy: c[i] } });
       }
     }
     const total = c.reduce((a, b) => a + b, 0);
-    rec.frame({ line: 'done', note: `Both sides are satisfied. Total candies: ${total}.`, panels: view(Object.fromEntries(c.map((_, k) => [k, 'done'])) as Record<number, Mark>), vars: { total } });
+    rec.frame({ line: 'done', note: `Both directions are satisfied with the fewest candies possible: ${total} in total. Each child only ever got what a neighbour forced.`, panels: view(Object.fromEntries(c.map((_, k) => [k, 'done'])) as Record<number, Mark>), vars: { total } });
     return total;
   },
   reference({ ratings: r }) {

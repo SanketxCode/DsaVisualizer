@@ -46,7 +46,7 @@ export const stock: AlgoDef<In> = {
       rowLabels: ['hold', 'sold', 'free'], colLabels: prices.map((p, d) => `d${d} $${p}`),
       cells: rows.map((r) => prices.map((_, d) => (d < r.length ? show(r[d]) : ''))), marks: day >= 0 ? { [`0,${day}`]: 'active' as const, [`1,${day}`]: 'active' as const, [`2,${day}`]: 'active' as const } : {},
     }];
-    rec.frame({ line: 'init', note: 'Before day 0 we own nothing and are free to buy: free = 0; the other states are impossible.', panels: view(-1), vars: { free } });
+    rec.frame({ line: 'init', note: 'Each day we are in one of three situations: holding a share, just sold (resting for a day), or free to buy. Before day 0 we are free with 0 profit.', panels: view(-1), vars: { free } });
     prices.forEach((p, d) => {
       rec.compare(2);
       const nh = Math.max(hold, free - p);
@@ -58,7 +58,7 @@ export const stock: AlgoDef<In> = {
       rec.frame({ line: 'next', note: `Day ${d} at price ${p}: hold = max(keep, buy from free) = ${show(hold)}; sold = previous hold + ${p} = ${show(sold)}; free = max(stay free, finish cooldown) = ${show(free)}.`, panels: view(d), vars: { day: d, hold: hold === NEG ? null : hold, sold: sold === NEG ? null : sold, free } });
     });
     const ans = Math.max(free, sold);
-    rec.frame({ line: 'done', note: `Best profit is max(free, sold) = ${ans}; ending while holding a share is never better.`, panels: view(-1), vars: { answer: ans } });
+    rec.frame({ line: 'done', note: `Best profit is ${ans}. Ending while still holding a share is never better, so we only compare the situations where we own nothing.`, panels: view(-1), vars: { answer: ans } });
     return ans;
   },
   reference({ prices }) {

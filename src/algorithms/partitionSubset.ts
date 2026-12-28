@@ -38,7 +38,7 @@ export const partitionSubset: AlgoDef<In> = {
   run({ nums }, rec) {
     const total = nums.reduce((a, b) => a + b, 0);
     if (total % 2) {
-      rec.frame({ line: 'odd', note: `Total ${total} is odd, so it can never split into two equal integer halves.`, panels: [{ kind: 'array', title: 'nums', items: nums }], vars: { total } });
+      rec.frame({ line: 'odd', note: `The total is ${total}, which is odd, so it can never be cut into two equal halves. No search needed.`, panels: [{ kind: 'array', title: 'nums', items: nums }], vars: { total } });
       rec.frame({ line: 'done', note: 'Answer: false.', panels: [{ kind: 'array', title: 'nums', items: nums }], vars: { answer: false } });
       return false;
     }
@@ -49,16 +49,16 @@ export const partitionSubset: AlgoDef<In> = {
       { kind: 'array' as const, title: 'nums', items: nums },
       { kind: 'array' as const, title: `dp[s] = some subset sums to s (target ${target})`, items: dp.map((x) => (x ? 'T' : 'F')), marks },
     ];
-    rec.frame({ line: 'init', note: `Total ${total}, so look for a subset summing to ${target}. The empty subset makes sum 0 reachable.`, panels: view({ 0: 'done' }), vars: { target } });
+    rec.frame({ line: 'init', note: `Two equal halves means one group adds to exactly ${target}. So the question becomes: which totals can we make? Making 0 is always possible (pick nothing).`, panels: view({ 0: 'done' }), vars: { target } });
     for (const x of nums) {
       const marks: Record<number, 'active' | 'compare' | 'found' | 'done'> = {};
       for (let s = target; s >= x; s--) {
         rec.compare();
         if (!dp[s] && dp[s - x]) { dp[s] = true; rec.write(); marks[s] = 'found'; marks[s - x] = 'compare'; }
       }
-      rec.frame({ line: 'update', note: `Add ${x}: any sum s that was reachable now also makes s + ${x}. Newly reachable sums are highlighted.`, panels: view(marks), vars: { x, target } });
+      rec.frame({ line: 'update', note: `Now allow the number ${x}. Every total we could already make can also be made ${x} higher, so those new totals light up.`, panels: view(marks), vars: { x, target } });
     }
-    rec.frame({ line: 'done', note: dp[target] ? `${target} is reachable, so the array can be partitioned.` : `${target} is not reachable, so no equal partition exists.`, panels: view({ [target]: dp[target] ? 'done' : 'active' }), vars: { answer: dp[target] } });
+    rec.frame({ line: 'done', note: dp[target] ? `${target} is reachable, so the numbers can be split into two equal halves.` : `${target} can never be made, so no equal split exists.`, panels: view({ [target]: dp[target] ? 'done' : 'active' }), vars: { answer: dp[target] } });
     return dp[target];
   },
   reference({ nums }) {
