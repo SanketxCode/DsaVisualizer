@@ -9,6 +9,7 @@ const canon = (root: GNode) => { const out: Record<string, string[]> = {}; const
 
 export const cloneGraph: AlgoDef<In> = {
   id: 'graph-clone',
+  layout: 'columns',
   title: 'Clone Graph (DFS with a map)',
   summary: 'Deep-copy a connected graph. A hash map from original node to its copy both avoids infinite loops and keeps shared neighbours shared.',
   intuition: 'Create the copy of a node before visiting its neighbours and record it in the map. When DFS later reaches the same original node by another path, the map hands back the existing copy instead of making a new one.',
@@ -29,11 +30,11 @@ export const cloneGraph: AlgoDef<In> = {
     { key: 'link', text: '    c.neighbors.push(clone(v));' },
     { key: 'hit', text: '    // map hit: reuse the existing copy' },
     { key: 'ret', text: '  } return c; }' },
+    { key: 'done', text: 'return clone(start);' },
   ],
   presets: [
-    { label: 'Square with a diagonal', input: { n: 4, start: 'A', edges: [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'A'], ['A', 'C']] } },
-    { label: 'Path', input: { n: 4, start: 'A', edges: [['A', 'B'], ['B', 'C'], ['C', 'D']] } },
-    { label: 'Single node', input: { n: 1, start: 'A', edges: [] } },
+    { label: 'What if the graph loops back on itself?', input: { n: 4, start: 'A', edges: [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'A'], ['A', 'C']] } },
+    { label: 'What if the graph is a simple chain?', input: { n: 4, start: 'A', edges: [['A', 'B'], ['B', 'C'], ['C', 'D']] } },
   ],
   random: (rng) => { const n = rint(rng, 1, 7); return { n, start: 'A', edges: randEdges(rng, n, { extra: 3 }).map(([a, b]) => [a, b] as Pair) }; },
   format: (i) => `start ${i.start}; ${i.edges.map(([a, b]) => `${a}-${b}`).join(' ') || '(no edges)'}`,
@@ -47,27 +48,28 @@ export const cloneGraph: AlgoDef<In> = {
       const nm: Record<string, Mark> = {}; for (const k of map.keys()) nm[k.val] = 'visited'; if (cur) nm[cur] = 'active';
       const cn = [...map.values()]; const cedges: { from: string; to: string }[] = []; const seen = new Set<string>();
       for (const c of cn) for (const v of c.nbrs) { const k = [c.val, v.val].sort().join('-'); if (!seen.has(k)) { seen.add(k); cedges.push({ from: c.val, to: v.val }); } }
-      const copy = graphPanel(cn.map((c) => nodes.find((x) => x.id === c.val)!), cedges, Object.fromEntries(cn.map((c) => [c.val, 'done' as Mark])), {}, {}, 'The clone so far');
-      return [graphPanel(nodes, edges, nm, em, {}, 'Original'), copy,
-        { kind: 'items' as const, title: 'Recursion stack', variant: 'stack' as const, items: [...stack] },
-        { kind: 'items' as const, title: 'map: original -> copy', variant: 'set' as const, items: [...map.keys()].map((k) => `${k.val} -> ${k.val}'`) }];
+      const copy = graphPanel(cn.map((c) => nodes.find((x) => x.id === c.val)!), cedges, Object.fromEntries(cn.map((c) => [c.val, 'done' as Mark])), {}, {}, 'The copy being built');
+      return [graphPanel(nodes, edges, nm, em, {}, 'The original graph'), copy,
+        { kind: 'items' as const, title: 'Nodes we are still in the middle of copying', variant: 'stack' as const, items: [...stack] },
+        { kind: 'items' as const, title: 'Notebook: original -> its copy', variant: 'set' as const, items: [...map.keys()].map((k) => `${k.val} -> ${k.val}'`) }];
     };
     const clone = (u: GNode): GNode => {
       rec.compare();
-      if (map.has(u)) { rec.frame({ line: 'hit', note: `${u.val} is already in the map: return its existing copy ${u.val}' instead of cloning again.`, panels: view(stack[stack.length - 1] ?? null), vars: { u: u.val } }); return map.get(u)!; }
+      if (map.has(u)) { rec.frame({ line: 'hit', note: `We have been to ${u.val} before, and the notebook already holds its copy ${u.val}'. Reuse it instead of copying again; this is what stops us going round a loop forever.`, panels: view(stack[stack.length - 1] ?? null), vars: { u: u.val } }); return map.get(u)!; }
       const c: GNode = { val: u.val, nbrs: [] }; map.set(u, c); stack.push(u.val); rec.write();
-      rec.frame({ line: 'make', note: `Create copy ${u.val}' and store it in the map right away, before visiting any neighbour.`, panels: view(u.val), vars: { u: u.val } });
+      rec.frame({ line: 'make', note: `Make a new copy ${u.val}' and write it in the notebook immediately, before looking at any neighbour, so a loop back here finds it.`, panels: view(u.val), vars: { u: u.val } });
       for (const v of adj[u.val]) {
         const vv = orig[v];
-        rec.frame({ line: 'nbr', note: `Clone neighbour ${v} of ${u.val}.`, panels: view(u.val, { [`${u.val}-${v}`]: 'active' }), vars: { u: u.val, v } });
+        rec.frame({ line: 'nbr', note: `Now copy ${u.val}'s neighbour ${v}.`, panels: view(u.val, { [`${u.val}-${v}`]: 'active' }), vars: { u: u.val, v } });
         const cv = clone(vv); c.nbrs.push(cv);
-        rec.frame({ line: 'link', note: `Link ${u.val}' to ${v}'.`, panels: view(u.val, { [`${u.val}-${v}`]: 'found' }), vars: { u: u.val, v } });
+        rec.frame({ line: 'link', note: `Connect the copies: ${u.val}' joins ${v}'.`, panels: view(u.val, { [`${u.val}-${v}`]: 'found' }), vars: { u: u.val, v } });
       }
       stack.pop();
-      rec.frame({ line: 'ret', note: `All neighbours of ${u.val} are linked. Return ${u.val}'.`, panels: view(stack[stack.length - 1] ?? null), vars: { u: u.val } });
+      rec.frame({ line: 'ret', note: `${u.val} has all its neighbours connected, so its copy is complete. Go back to what we were doing before.`, panels: view(stack[stack.length - 1] ?? null), vars: { u: u.val } });
       return c;
     };
     const root = clone(orig[input.start]);
+    rec.frame({ line: 'done', note: `Takeaway: ${map.size} node${map.size === 1 ? '' : 's'} copied exactly once each, and ${input.edges.length} link${input.edges.length === 1 ? '' : 's'} recreated between the copies. The notebook is what kept shared neighbours shared.`, panels: view(null), vars: { copied: map.size } });
     const distinct = [...map.entries()].every(([o, c]) => o !== c);
     return { adj: canon(root), distinct };
   },

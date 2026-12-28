@@ -1,5 +1,6 @@
 import type { AlgoDef, Mark } from '../engine/types';
 import { randInt } from '../engine/record';
+import { itemsP } from './viz';
 
 type P = [number, number];
 const find = (rows: string[], ch: string): P => { for (let r = 0; r < rows.length; r++) { const c = rows[r].indexOf(ch); if (c >= 0) return [r, c]; } return [0, 0]; };
@@ -21,6 +22,7 @@ const bfsLen = (rows: string[]): { len: number; seen: number } => {
 
 export const astar: AlgoDef<{ rows: string[] }> = {
   id: 'graph-astar',
+  layout: 'columns',
   title: 'A* Search on a Grid',
   summary: 'Dijkstra with a compass: always expand the open cell with the smallest f = g (cost so far) + h (Manhattan distance to the goal), so the search leans toward the goal instead of spreading in all directions.',
   intuition: 'BFS and Dijkstra explore everything closer than the goal, in every direction. A* adds an optimistic estimate of the remaining distance. Cells that are close to the start but point away from the goal get a large f and wait; cells on the way get a small f and are explored first. As long as the estimate never exceeds the true distance (admissible), the first time the goal is popped its cost is optimal.',
@@ -42,10 +44,9 @@ export const astar: AlgoDef<{ rows: string[] }> = {
     { key: 'done', text: 'return g[goal];' },
   ],
   presets: [
-    { label: 'Open field', input: { rows: ['S....', '.....', '.....', '....G'] } },
-    { label: 'Wall to go around', input: { rows: ['S.#..', '..#..', '..#..', '....G'] } },
-    { label: 'Unreachable goal', input: { rows: ['S#.', '##.', '..G'] } },
-    { label: 'Start next to goal', input: { rows: ['SG'] } },
+    { label: 'What if the way is wide open?', input: { rows: ['S....', '.....', '.....', '....G'] } },
+    { label: 'What if a wall blocks the straight line?', input: { rows: ['S.#..', '..#..', '..#..', '....G'] } },
+    { label: 'What if the goal is walled in?', input: { rows: ['S#.', '##.', '..G'] } },
   ],
   random: (rng) => {
     const R = randInt(rng, 1, 4), C = randInt(rng, R === 1 ? 2 : 1, 5);
@@ -78,11 +79,11 @@ export const astar: AlgoDef<{ rows: string[] }> = {
       if (curCell) marks[key(curCell[0], curCell[1])] = 'active';
       for (const k of path) marks[k] = 'found';
       marks[key(s[0], s[1])] = marks[key(s[0], s[1])] ?? 'active';
-      return [{ kind: 'grid' as const, title: `Number = f = g + h. outlined = open list, shaded = expanded (${expanded} so far), dim = wall`, cells, marks }];
+      return [{ kind: 'grid' as const, title: 'The map (number = steps so far + straight-line guess to goal; outlined = waiting, shaded = searched, dim = wall)', cells, marks }, itemsP('Cells searched so far', [expanded], 'set')];
     };
     g[s[0]][s[1]] = 0;
     open.push({ r: s[0], c: s[1], f: h(s[0], s[1]), hh: h(s[0], s[1]), seq: seq++ });
-    rec.frame({ line: 'init', note: `Start S has g = 0 and h = ${h(s[0], s[1])} (Manhattan distance to G), so f = ${h(s[0], s[1])}. It is the only open cell.`, panels: view(), vars: { f: h(s[0], s[1]) } });
+    rec.frame({ line: 'init', note: `We start at S with 0 steps taken and a guess of ${h(s[0], s[1])} more to reach G (counting squares ignoring walls). It is the only cell waiting.`, panels: view(), vars: { f: h(s[0], s[1]) } });
     while (open.length) {
       open.sort((a, b) => a.f - b.f || a.hh - b.hh || a.seq - b.seq);
       const cur = open.shift()!;
@@ -94,11 +95,11 @@ export const astar: AlgoDef<{ rows: string[] }> = {
         const path: string[] = [];
         for (let x: string | undefined = k; x; x = parent.get(x)) path.push(x);
         const bfs = bfsLen(rows);
-        rec.frame({ line: 'pop', note: `The goal has the smallest f, so it is popped: g = ${g[cur.r][cur.c]} is the shortest path length. A* expanded ${expanded} cell${expanded === 1 ? '' : 's'} before reaching it; plain BFS expands ${bfs.seen} on the same grid.`, panels: view(path), vars: { length: g[cur.r][cur.c], expanded, bfsExpanded: bfs.seen } });
+        rec.frame({ line: 'pop', note: `Takeaway: the goal is the most promising cell, so we are done. The shortest route is ${g[cur.r][cur.c]} steps. The guess let us search only ${expanded} cell${expanded === 1 ? '' : 's'}; a search with no guess (plain breadth-first) would have searched ${bfs.seen} on this same map.`, panels: view(path), vars: { length: g[cur.r][cur.c], expanded, bfsExpanded: bfs.seen } });
         return g[cur.r][cur.c];
       }
       closed.add(k); expanded++;
-      rec.frame({ line: 'pop', note: `Expand the open cell with the smallest f = ${cur.f} (g ${g[cur.r][cur.c]} + h ${h(cur.r, cur.c)}), tie broken by smaller h.`, panels: view(), vars: { r: cur.r, c: cur.c, g: g[cur.r][cur.c] } });
+      rec.frame({ line: 'pop', note: `Search the waiting cell with the smallest total, ${cur.f} (${g[cur.r][cur.c]} steps taken + ${h(cur.r, cur.c)} guessed to go). Ties go to the cell that looks closer to the goal.`, panels: view(), vars: { r: cur.r, c: cur.c, g: g[cur.r][cur.c] } });
       for (const [dr, dc] of D) {
         const nr = cur.r + dr, nc = cur.c + dc;
         if (nr < 0 || nc < 0 || nr >= R || nc >= C || rows[nr][nc] === '#') continue;
@@ -108,10 +109,10 @@ export const astar: AlgoDef<{ rows: string[] }> = {
           open.push({ r: nr, c: nc, f: ng + h(nr, nc), hh: h(nr, nc), seq: seq++ });
         }
       }
-      rec.frame({ line: 'relax', note: `Neighbours get g + 1 and join the open list with their own f. Cells that move toward the goal have a small h, so they will be popped soon.`, panels: view(), vars: { open: open.length } });
+      rec.frame({ line: 'relax', note: `Its neighbours are one step further and join the waiting cells. Those pointing toward the goal have a small guess, so they will be searched soon.`, panels: view(), vars: { open: open.length } });
     }
     curCell = null;
-    rec.frame({ line: 'none', note: 'The open list is empty and the goal was never reached, so it is unreachable.', panels: view(), vars: { expanded } });
+    rec.frame({ line: 'none', note: `Takeaway: nothing is left waiting and the goal was never reached, so it cannot be reached. ${expanded} cell${expanded === 1 ? '' : 's'} had to be searched to prove it.`, panels: view(), vars: { expanded } });
     return -1;
   },
   reference({ rows }) { return bfsLen(rows).len; },

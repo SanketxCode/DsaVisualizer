@@ -8,6 +8,7 @@ const sortGroups = (g: string[][]) => g.map((x) => [...x].sort()).sort((a, b) =>
 
 export const scc: AlgoDef<In> = {
   id: 'graph-scc',
+  layout: 'columns',
   title: "Strongly Connected Components (Tarjan)",
   summary: 'A strongly connected component is a maximal set of nodes that can all reach each other. Tarjan finds them all in one DFS using discovery indexes and low-links.',
   intuition: 'During DFS, low[u] is the smallest discovery index reachable from u by tree edges followed by at most one edge back to a node still on the stack. If low[u] equals idx[u], nothing in u\'s subtree can reach above u, so u is the root of a component: pop the stack down to u.',
@@ -28,11 +29,12 @@ export const scc: AlgoDef<In> = {
     { key: 'back', text: '  else if (onStack[v]) low[u] = Math.min(low[u], idx[v]);' },
     { key: 'cross', text: '  // else: v is in a finished component, ignore' },
     { key: 'root', text: 'if (low[u] === idx[u]) { pop stack down to u: that is one SCC }' },
+    { key: 'done', text: 'return components;' },
   ],
   presets: [
-    { label: 'Two cycles joined by a bridge edge', input: { n: 6, edges: [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D'], ['D', 'E'], ['E', 'F'], ['F', 'D']] } },
-    { label: 'DAG (every node alone)', input: { n: 4, edges: [['A', 'B'], ['A', 'C'], ['B', 'D'], ['C', 'D']] } },
-    { label: 'Single big cycle', input: { n: 4, edges: [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'A']] } },
+    { label: 'What if two loops are joined by a one-way link?', input: { n: 6, edges: [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D'], ['D', 'E'], ['E', 'F'], ['F', 'D']] } },
+    { label: 'What if there are no loops at all?', input: { n: 4, edges: [['A', 'B'], ['A', 'C'], ['B', 'D'], ['C', 'D']] } },
+    { label: 'What if everything is one big loop?', input: { n: 4, edges: [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'A']] } },
   ],
   random: (rng) => { const n = rint(rng, 2, 7); return { n, edges: randEdges(rng, n, { directed: true, extra: rint(rng, 1, 5), connected: rng() < 0.7 }).map(([a, b]) => [a, b] as Pair) }; },
   format: (i) => i.edges.map(([a, b]) => `${a}>${b}`).join(' ') || '(no edges)',
@@ -47,34 +49,35 @@ export const scc: AlgoDef<In> = {
       for (const v of Object.keys(compOf)) nm[v] = 'done';
       for (const v of stack) if (!(v in compOf)) nm[v] = 'compare';
       if (cur) nm[cur] = 'active';
-      return [graphPanel(nodes, edges, nm, em, labels), { kind: 'items' as const, title: 'Tarjan stack (labels are index/low)', variant: 'stack' as const, items: [...stack] },
-        { kind: 'items' as const, title: 'Components found', variant: 'set' as const, items: comps.map((c) => `{${c.join('')}}`) }];
+      return [graphPanel(nodes, edges, nm, em, labels), { kind: 'items' as const, title: 'Waiting to be grouped (node labels: order found / earliest reachable)', variant: 'stack' as const, items: [...stack] },
+        { kind: 'items' as const, title: 'Groups that can all reach each other', variant: 'set' as const, items: comps.map((c) => `{${c.join('')}}`) }];
     };
     const dfs = (u: string) => {
       idx[u] = low[u] = counter++; stack.push(u); onStack.add(u); rec.write();
-      rec.frame({ line: 'enter', note: `Discover ${u}: index ${idx[u]}, low-link ${low[u]}. Push it on the stack.`, panels: view(u), vars: { u, idx: idx[u] } });
+      rec.frame({ line: 'enter', note: `Arrive at ${u} for the first time (number ${idx[u]}). It joins the waiting pile, and so far the earliest spot it can get back to is itself.`, panels: view(u), vars: { u, idx: idx[u] } });
       for (const v of adj[u]) {
         rec.compare(); const em: Record<string, Mark> = { [`${u}-${v}`]: 'active' };
         if (!(v in idx)) {
-          rec.frame({ line: 'tree', note: `${v} is undiscovered: recurse into it.`, panels: view(u, em), vars: { u, v } });
+          rec.frame({ line: 'tree', note: `${v} is new, so go explore it first.`, panels: view(u, em), vars: { u, v } });
           dfs(v);
           const before = low[u]; low[u] = Math.min(low[u], low[v]);
-          rec.frame({ line: 'tree', note: `Back from ${v} (low ${low[v]}): low[${u}] = min(${before}, ${low[v]}) = ${low[u]}.`, panels: view(u, em), vars: { u, v, low: low[u] } });
+          rec.frame({ line: 'tree', note: `Back from ${v}. ${low[v] < before ? `${v} could get back to spot ${low[v]}, so ${u} can too: it is part of a loop reaching that far back.` : `${v} could not get back any earlier than ${u} could, so nothing changes.`}`, panels: view(u, em), vars: { u, v, low: low[u] } });
         } else if (onStack.has(v)) {
           const before = low[u]; low[u] = Math.min(low[u], idx[v]);
-          rec.frame({ line: 'back', note: `${v} is still on the stack, so ${u} can reach back to it: low[${u}] = min(${before}, idx[${v}] = ${idx[v]}) = ${low[u]}.`, panels: view(u, em), vars: { u, v, low: low[u] } });
+          rec.frame({ line: 'back', note: `${v} is still waiting in the pile, so ${u} has a way back to it. That closes a loop${idx[v] < before ? `, reaching back to spot ${idx[v]}` : ''}.`, panels: view(u, em), vars: { u, v, low: low[u] } });
         } else {
-          rec.frame({ line: 'cross', note: `${v} already belongs to a finished component. It cannot lead back into the current one, so ignore this edge.`, panels: view(u, em), vars: { u, v } });
+          rec.frame({ line: 'cross', note: `${v} is already in a finished group. It cannot lead back into the group being built, so this link is ignored.`, panels: view(u, em), vars: { u, v } });
         }
       }
       if (low[u] === idx[u]) {
         const comp: string[] = []; let w: string;
         do { w = stack.pop()!; onStack.delete(w); comp.push(w); compOf[w] = comps.length; } while (w !== u);
         comps.push(comp.sort());
-        rec.frame({ line: 'root', note: `low[${u}] equals idx[${u}]: nothing below ${u} reaches above it, so ${u} roots a component. Pop the stack down to ${u}: {${comp.join(', ')}}.`, panels: view(u), vars: { u, size: comp.length } });
+        rec.frame({ line: 'root', note: `Nothing from ${u} onward can get back before ${u}, so ${u} is where a group starts. Everything above it in the pile belongs with it: {${comp.join(', ')}}.`, panels: view(u), vars: { u, size: comp.length } });
       }
     };
     for (const v of ids) if (!(v in idx)) dfs(v);
+    rec.frame({ line: 'done', note: `Takeaway: ${input.n} nodes fall into ${comps.length} group${comps.length === 1 ? '' : 's'}${comps.length === input.n ? ', so no node sits on a loop' : comps.length === 1 ? ', so every node can reach every other' : ` (largest has ${Math.max(...comps.map((c) => c.length))})`}. All of it was found in a single walk.`, panels: view(null), vars: { groups: comps.length } });
     return sortGroups(comps);
   },
   reference(input) {

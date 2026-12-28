@@ -26,6 +26,7 @@ function ref(i: In) {
 
 export const bellmanFord: AlgoDef<In> = {
   id: 'graph-bellman-ford',
+  layout: 'columns',
   title: 'Bellman-Ford (with K-stops variant)',
   summary: 'Relax every edge repeatedly. After r rounds each distance is the best over paths of at most r edges.',
   intuition: 'A shortest path without cycles has at most V - 1 edges. Round r fixes the best path using r edges, so V - 1 rounds are enough. If round V still improves something, a negative cycle is reachable. Stop after K + 1 rounds and you answer "cheapest with at most K stops".',
@@ -51,10 +52,9 @@ export const bellmanFord: AlgoDef<In> = {
     { key: 'done', text: 'return dist;' },
   ],
   presets: [
-    { label: 'Negative edge (k = 0, unlimited)', input: { n: 5, start: 'A', k: 0, edges: [['A', 'B', 4], ['A', 'C', 5], ['C', 'B', -3], ['B', 'D', 2], ['D', 'E', 1]] } },
-    { label: 'Negative cycle', input: { n: 4, start: 'A', k: 0, edges: [['A', 'B', 1], ['B', 'C', -2], ['C', 'B', 1], ['C', 'D', 3]] } },
-    { label: 'Cheapest flights, k = 1 stop', input: { n: 4, start: 'A', k: 1, edges: [['A', 'B', 100], ['B', 'C', 100], ['C', 'D', 100], ['B', 'D', 600], ['A', 'C', 500]] } },
-    { label: 'Single node', input: { n: 1, start: 'A', k: 0, edges: [] } },
+    { label: 'What if one road pays you back (a negative cost)?', input: { n: 5, start: 'A', k: 0, edges: [['A', 'B', 4], ['A', 'C', 5], ['C', 'B', -3], ['B', 'D', 2], ['D', 'E', 1]] } },
+    { label: 'What if a loop keeps paying you forever?', input: { n: 4, start: 'A', k: 0, edges: [['A', 'B', 1], ['B', 'C', -2], ['C', 'B', 1], ['C', 'D', 3]] } },
+    { label: 'What if you may only take 1 stop?', input: { n: 4, start: 'A', k: 1, edges: [['A', 'B', 100], ['B', 'C', 100], ['C', 'D', 100], ['B', 'D', 600], ['A', 'C', 500]] } },
   ],
   random: (rng) => {
     const n = rint(rng, 2, 6);
@@ -74,10 +74,10 @@ export const bellmanFord: AlgoDef<In> = {
       for (const k of ids) labels[k] = k in dist ? String(dist[k]) : INF;
       return [
         graphPanel(nodes, edges, { ...Object.fromEntries(Object.keys(dist).map((k) => [k, 'visited' as Mark])), ...nm }, em, labels),
-        { kind: 'table' as const, title: `Distance using at most ${round} edge(s)`, rowLabels: ['dist'], colLabels: ids, cells: [ids.map((k) => (k in dist ? dist[k] : INF))] },
+        { kind: 'table' as const, title: `Best known cost to each place (using at most ${round} road${round === 1 ? '' : 's'})`, rowLabels: ['cost'], colLabels: ids, cells: [ids.map((k) => (k in dist ? dist[k] : INF))] },
       ];
     };
-    rec.frame({ line: 'init', note: limited ? `Start ${input.start} = 0, others unknown. With k = ${input.k} stop(s) we allow at most ${rounds} edges, so we run ${rounds} round(s).` : `Start ${input.start} = 0, others unknown. A simple shortest path has at most V - 1 = ${rounds} edges, so run ${rounds} round(s), then one more to check for a negative cycle.`, panels: view(0), vars: { rounds } });
+    rec.frame({ line: 'init', note: limited ? `We start at ${input.start} (cost 0); everywhere else is unknown. With ${input.k} stop${input.k === 1 ? '' : 's'} allowed, a trip can use at most ${rounds} roads, so we do ${rounds} sweep${rounds === 1 ? '' : 's'}.` : `We start at ${input.start} (cost 0); everywhere else is unknown. A best route never needs more than ${rounds} roads, so we sweep over every road ${rounds} time${rounds === 1 ? '' : 's'}, then once more to check for a money-making loop.`, panels: view(0), vars: { rounds } });
     const pass = (r: number, check: boolean): boolean => {
       const prev = { ...dist };
       let changed = false;
@@ -87,26 +87,26 @@ export const bellmanFord: AlgoDef<In> = {
         if (u in prev && (!(v in dist) || prev[u] + w < dist[v])) {
           const old = v in dist ? String(dist[v]) : 'infinity';
           dist[v] = prev[u] + w; changed = true; rec.write();
-          rec.frame({ line: 'relax', note: `${u} then ${v}: ${prev[u]} + ${w} = ${prev[u] + w} beats ${old}.${check ? ' It still improves in the extra round, so a negative cycle is reachable.' : ''}`, panels: view(r, em, { [v]: 'found' }), vars: { round: r, u, v, w } });
+          rec.frame({ line: 'relax', note: `Going ${u} to ${v} costs ${prev[u]} + ${w} = ${prev[u] + w}, which beats ${old === 'infinity' ? 'not being able to get there at all' : old}.${check ? ' It is still getting cheaper in the extra sweep, which only happens with a loop that pays you.' : ''}`, panels: view(r, em, { [v]: 'found' }), vars: { round: r, u, v, w } });
         } else {
-          rec.frame({ line: 'skip', note: u in prev ? `${prev[u]} + ${w} = ${prev[u] + w} does not beat ${dist[v]}.` : `${u} is still unreachable (infinity), so this edge cannot help yet.`, panels: view(r, em), vars: { round: r, u, v, w } });
+          rec.frame({ line: 'skip', note: u in prev ? `Going this way costs ${prev[u] + w}, which is no better than the ${dist[v]} we already have.` : `We cannot reach ${u} yet, so this road cannot help yet.`, panels: view(r, em), vars: { round: r, u, v, w } });
         }
       }
       return changed;
     };
     for (let r = 1; r <= rounds; r++) {
-      rec.frame({ line: 'round', note: `Round ${r}: relax every edge using the distances from the end of round ${r - 1}.`, panels: view(r - 1), vars: { round: r } });
+      rec.frame({ line: 'round', note: `Sweep ${r}: try every road once, using only the costs we had when the previous sweep ended. After sweep ${r}, each cost is the best using at most ${r} road${r === 1 ? '' : 's'}.`, panels: view(r - 1), vars: { round: r } });
       const changed = pass(r, false);
-      if (!changed) { rec.frame({ line: 'stop', note: `Round ${r} changed nothing, so more rounds cannot help. Stop early.`, panels: view(r), vars: { round: r } }); break; }
+      if (!changed) { rec.frame({ line: 'stop', note: `Sweep ${r} found nothing cheaper, so more sweeps cannot help. Stop early.`, panels: view(r), vars: { round: r } }); break; }
     }
     if (!limited) {
-      rec.frame({ line: 'round', note: `Extra round ${input.n}: if anything still improves there is a negative cycle.`, panels: view(rounds), vars: { round: input.n } });
+      rec.frame({ line: 'round', note: `One extra sweep. A best route never needs this many roads, so if anything still gets cheaper there must be a loop that pays you.`, panels: view(rounds), vars: { round: input.n } });
       if (pass(input.n, true)) {
-        rec.frame({ line: 'neg', note: 'A distance still improved, so a negative cycle is reachable from the start. Shortest distances are undefined.', panels: view(rounds), vars: {} });
+        rec.frame({ line: 'neg', note: 'Takeaway: something kept getting cheaper, so a loop that pays you each time round is reachable. There is no cheapest route: you could always go round once more.', panels: view(rounds), vars: {} });
         return { negativeCycle: true, dist: {} };
       }
     }
-    rec.frame({ line: 'done', note: limited ? `Done after ${rounds} round(s): the best cost using at most ${input.k} stop(s).` : 'No improvement in the extra round, so no negative cycle. Distances are final.', panels: view(rounds), vars: {} });
+    rec.frame({ line: 'done', note: limited ? `Takeaway: after ${rounds} sweep${rounds === 1 ? '' : 's'}, these are the cheapest costs using at most ${input.k} stop${input.k === 1 ? '' : 's'}. A cheaper trip with more stops may exist, but it is not allowed.` : `Takeaway: the extra sweep found nothing cheaper, so there is no money-making loop and these costs are final. It took ${rounds} sweeps over ${input.edges.length} roads.`, panels: view(rounds), vars: {} });
     return { negativeCycle: false, dist: sortObj(dist) };
   },
   reference: ref,

@@ -13,6 +13,7 @@ const ekey = (a: string, b: string) => [a, b].sort().join('-');
 
 export const bridges: AlgoDef<In> = {
   id: 'graph-bridges',
+  layout: 'columns',
   title: 'Bridges and Articulation Points',
   summary: 'One DFS with discovery times and low-links finds every edge (bridge) and node (articulation point) whose removal disconnects the graph.',
   intuition: 'low[v] is the earliest discovery time reachable from v\'s subtree using one back edge. If low[v] is greater than tin[u] for child v of u, the subtree of v has no way back around u, so edge u-v is the only link: a bridge. If low[v] >= tin[u], the subtree cannot escape without passing u: u is an articulation point.',
@@ -34,11 +35,12 @@ export const bridges: AlgoDef<In> = {
     { key: 'bridge', text: '    if (low[v] > tin[u]) bridges.push([u, v]);' },
     { key: 'art', text: '    if (low[v] >= tin[u] && parent !== -1) articulation.add(u); children++; }' },
     { key: 'rootart', text: '} if (parent === -1 && children > 1) articulation.add(u);' },
+    { key: 'done', text: 'return { bridges, articulation };' },
   ],
   presets: [
-    { label: 'Two triangles joined by one edge', input: { n: 6, edges: [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D'], ['D', 'E'], ['E', 'F'], ['F', 'D']] } },
-    { label: 'Path (all edges are bridges)', input: { n: 4, edges: [['A', 'B'], ['B', 'C'], ['C', 'D']] } },
-    { label: 'Single cycle (no bridges)', input: { n: 4, edges: [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'A']] } },
+    { label: 'What if two loops hang on a single link?', input: { n: 6, edges: [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D'], ['D', 'E'], ['E', 'F'], ['F', 'D']] } },
+    { label: 'What if the network is a plain chain?', input: { n: 4, edges: [['A', 'B'], ['B', 'C'], ['C', 'D']] } },
+    { label: 'What if everything is one ring?', input: { n: 4, edges: [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'A']] } },
   ],
   random: (rng) => { const n = rint(rng, 2, 8); return { n, edges: randEdges(rng, n, { extra: rint(rng, 0, 3), connected: rng() < 0.6 }).map(([a, b]) => [a, b] as Pair) }; },
   format: (i) => i.edges.map(([a, b]) => `${a}-${b}`).join(' ') || '(no edges)',
@@ -51,32 +53,33 @@ export const bridges: AlgoDef<In> = {
       const nm: Record<string, Mark> = {}; const labels: Record<string, string> = {};
       for (const v of Object.keys(tin)) { nm[v] = 'visited'; labels[v] = `${tin[v]}/${low[v]}`; }
       for (const v of art) nm[v] = 'swap'; if (cur) nm[cur] = 'active';
-      return [graphPanel(nodes, edges, nm, { ...em }, labels), { kind: 'items' as const, title: 'DFS path (labels are tin/low)', variant: 'stack' as const, items: [...stack] },
-        { kind: 'items' as const, title: 'Bridges found', variant: 'set' as const, items: [...bridgeList] }, { kind: 'items' as const, title: 'Articulation points', variant: 'set' as const, items: [...art].sort() }];
+      return [graphPanel(nodes, edges, nm, { ...em }, labels), { kind: 'items' as const, title: 'Path walked so far (node labels: order found / earliest reachable)', variant: 'stack' as const, items: [...stack] },
+        { kind: 'items' as const, title: 'Links that would split the network', variant: 'set' as const, items: [...bridgeList] }, { kind: 'items' as const, title: 'Nodes that would split the network', variant: 'set' as const, items: [...art].sort() }];
     };
     const dfs = (u: string, parent: string | null) => {
       tin[u] = low[u] = timer++; stack.push(u); let children = 0; rec.write();
-      rec.frame({ line: 'enter', note: `Discover ${u}: tin = low = ${tin[u]}.`, panels: view(u), vars: { u, tin: tin[u] } });
+      rec.frame({ line: 'enter', note: `Arrive at ${u} (number ${tin[u]}). So far the earliest spot it can get back to is itself.`, panels: view(u), vars: { u, tin: tin[u] } });
       for (const v of adj[u]) {
         rec.compare();
-        if (v === parent) { rec.frame({ line: 'par', note: `${v} is the parent: the edge we came down is not a back edge, skip it.`, panels: view(u), vars: { u, v } }); continue; }
+        if (v === parent) { rec.frame({ line: 'par', note: `${v} is where we just came from. Walking straight back is not a second route, so skip it.`, panels: view(u), vars: { u, v } }); continue; }
         if (v in tin) {
           const b = low[u]; low[u] = Math.min(low[u], tin[v]); em[ekey(u, v)] = em[ekey(u, v)] ?? 'compare';
-          rec.frame({ line: 'back', note: `${v} is already visited: a back edge. low[${u}] = min(${b}, tin[${v}] = ${tin[v]}) = ${low[u]}.`, panels: view(u), vars: { u, v, low: low[u] } });
+          rec.frame({ line: 'back', note: `${v} was already visited, so ${u} has a second way round${tin[v] < b ? `, reaching back to spot ${tin[v]}` : ''}. That link is part of a ring.`, panels: view(u), vars: { u, v, low: low[u] } });
         } else {
           em[ekey(u, v)] = 'active';
           dfs(v, u); children++;
           const b = low[u]; low[u] = Math.min(low[u], low[v]);
-          rec.frame({ line: 'tree', note: `Back from ${v} (low ${low[v]}): low[${u}] = min(${b}, ${low[v]}) = ${low[u]}.`, panels: view(u), vars: { u, v } });
-          if (low[v] > tin[u]) { bridgeList.push(ekey(u, v)); em[ekey(u, v)] = 'swap'; rec.frame({ line: 'bridge', note: `low[${v}] = ${low[v]} > tin[${u}] = ${tin[u]}: ${v}'s side cannot get above ${u} except through this edge. ${u}-${v} is a bridge.`, panels: view(u), vars: { u, v } }); }
+          rec.frame({ line: 'tree', note: `Back from ${v}. ${low[v] < b ? `Its side can loop back to spot ${low[v]}, so ${u} inherits that escape route.` : `Nothing on its side loops back any earlier.`}`, panels: view(u), vars: { u, v } });
+          if (low[v] > tin[u]) { bridgeList.push(ekey(u, v)); em[ekey(u, v)] = 'swap'; rec.frame({ line: 'bridge', note: `Everything beyond ${v} has no way back to ${u} except this one link. Cut ${u}-${v} and that part is cut off: it is a bridge.`, panels: view(u), vars: { u, v } }); }
           else em[ekey(u, v)] = 'found';
-          if (low[v] >= tin[u] && parent !== null) { art.add(u); rec.frame({ line: 'art', note: `low[${v}] = ${low[v]} >= tin[${u}] = ${tin[u]}: ${v}'s subtree cannot bypass ${u}. ${u} is an articulation point.`, panels: view(u), vars: { u, v } }); }
+          if (low[v] >= tin[u] && parent !== null) { art.add(u); rec.frame({ line: 'art', note: `Everything beyond ${v} can only get back through ${u} itself. Remove ${u} and that part is cut off: ${u} is a critical node.`, panels: view(u), vars: { u, v } }); }
         }
       }
       stack.pop();
-      if (parent === null && children > 1) { art.add(u); rec.frame({ line: 'rootart', note: `${u} is the DFS root with ${children} separate DFS children, so removing it splits the graph. Articulation point.`, panels: view(u), vars: { u, children } }); }
+      if (parent === null && children > 1) { art.add(u); rec.frame({ line: 'rootart', note: `${u} is where the walk started and it had ${children} separate branches that never met, so removing ${u} splits them apart: a critical node.`, panels: view(u), vars: { u, children } }); }
     };
     for (const { id } of nodes) if (!(id in tin)) dfs(id, null);
+    rec.frame({ line: 'done', note: `Takeaway: ${bridgeList.length} link${bridgeList.length === 1 ? '' : 's'} and ${art.size} node${art.size === 1 ? '' : 's'} out of ${input.edges.length} links and ${input.n} nodes are single points of failure. One walk over the network found them all.`, panels: view(null), vars: { bridges: bridgeList.length, critical: art.size } });
     return { bridges: [...bridgeList].sort(), articulation: [...art].sort() };
   },
   reference(input) {
