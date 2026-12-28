@@ -4,6 +4,7 @@ import { parseNumbers } from './util';
 
 export const boyerMoore: AlgoDef<number[]> = {
   id: 'arr-boyer-moore',
+  layout: 'columns',
   title: 'Boyer-Moore Voting: Majority Element',
   summary: 'Keep one candidate and a counter; matching votes add, different votes cancel. A true majority always survives.',
   intuition: 'Pair each occurrence of the majority with a different element and cancel them in pairs. Since the majority is more than half, it cannot be fully cancelled. The counter simulates this cancelling in O(1) memory. The survivor is only a candidate, so a second pass verifies it.',
@@ -26,7 +27,7 @@ export const boyerMoore: AlgoDef<number[]> = {
   ],
   presets: [
     { label: 'Majority at the end', input: [2, 2, 1, 1, 1, 2, 2] },
-    { label: 'Majority first', input: [3, 3, 4, 2, 3, 3, 1] },
+    { label: 'What if the majority starts first?', input: [3, 3, 4, 2, 3, 3, 1] },
     { label: 'No majority (survivor is a trap)', input: [1, 2, 3, 1, 2] },
     { label: 'Single element', input: [5] },
   ],
@@ -40,25 +41,28 @@ export const boyerMoore: AlgoDef<number[]> = {
       const m: Record<number, Mark> = {};
       for (let k = 0; k < i; k++) m[k] = 'visited';
       Object.assign(m, hot);
-      return [{ kind: 'array' as const, items: [...a], marks: m, pointers: i >= 0 && i < a.length ? [{ name: 'i', index: i }] : [] }];
+      return [
+        { kind: 'array' as const, title: 'Votes, read one at a time', items: [...a], marks: m, pointers: i >= 0 && i < a.length ? [{ name: 'this vote', index: i }] : [] },
+        { kind: 'array' as const, title: 'Leader so far, and its lead', items: [cand === null ? '-' : cand, count], marks: { 0: 'active' as Mark, 1: count > 0 ? ('found' as Mark) : ('dim' as Mark) } },
+      ];
     };
-    rec.frame({ line: 'init', note: 'No candidate yet, count 0.', panels: view(-1), vars: { cand, count } });
+    rec.frame({ line: 'init', note: 'Imagine a vote where each different pair cancels out: one vote for a candidate cancels one vote against. A true majority has more than half, so it cannot be cancelled completely. We keep one leader and its lead.', panels: view(-1), vars: { cand, count } });
     for (let i = 0; i < a.length; i++) {
       const x = a[i];
       if (count === 0) {
         cand = x;
-        rec.frame({ line: 'vote', note: `Count is 0, so everything before was cancelled out. Adopt ${x} as the candidate.`, panels: view(i, { [i]: 'active' }), vars: { i, cand, count } });
+        rec.frame({ line: 'vote', note: `The lead has dropped to zero, so everything before cancelled out evenly. ${x} becomes the new leader.`, panels: view(i, { [i]: 'active' }), vars: { i, cand, count } });
       }
       rec.compare();
       count += x === cand ? 1 : -1;
-      rec.frame({ line: 'cnt', note: x === cand ? `${x} matches the candidate ${cand}: count goes up to ${count}.` : `${x} differs from candidate ${cand}: they cancel one-for-one, count goes down to ${count}.`, panels: view(i, { [i]: x === cand ? 'found' : 'compare' }), vars: { i, cand, count } });
+      rec.frame({ line: 'cnt', note: x === cand ? `${x} backs the leader, so the lead grows to ${count}.` : `${x} is against the leader, so one vote each cancels out and the lead shrinks to ${count}.`, panels: view(i, { [i]: x === cand ? 'found' : 'compare' }), vars: { i, cand, count } });
     }
     const freq = a.filter((x) => x === cand).length;
     const hot: Record<number, Mark> = {};
     a.forEach((x, k) => { if (x === cand) hot[k] = 'found'; });
-    rec.frame({ line: 'verify', note: `Survivor is ${cand}. Verify: it appears ${freq} of ${a.length} times (needs more than ${a.length / 2}).`, panels: view(a.length, hot), vars: { cand, freq, n: a.length } });
+    rec.frame({ line: 'verify', note: `The survivor is ${cand}, but surviving is not proof. Count its real votes: ${freq} of ${a.length}, and it needs more than ${a.length / 2}.`, panels: view(a.length, hot), vars: { cand, freq, n: a.length } });
     const ans = freq > a.length / 2 ? (cand as number) : -1;
-    rec.frame({ line: 'ret', note: ans === -1 ? 'Not a majority, so there is no majority element.' : `${ans} is the majority element.`, panels: view(a.length, hot), vars: { answer: ans } });
+    rec.frame({ line: 'ret', note: ans === -1 ? `${cand} does not have more than half, so there is no majority. The cancelling trick only guarantees the right answer when a majority exists.` : `${ans} is the majority: it outlasted all the cancelling, using just two numbers of memory.`, panels: view(a.length, hot), vars: { answer: ans } });
     return ans;
   },
   reference(a) {

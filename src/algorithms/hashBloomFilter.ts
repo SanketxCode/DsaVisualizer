@@ -8,6 +8,7 @@ const positions = (w: string) => { const h = base(w); return [h % M, (h * 3 + 5)
 
 export const hashBloomFilter: AlgoDef<In> = {
   id: 'hash-bloom-filter',
+  layout: 'columns',
   title: 'Bloom Filter',
   summary: 'A bit array plus k hash functions: answers "definitely not present" or "possibly present" using very little memory.',
   intuition: 'Adding an item sets k bits. If any of an item\'s k bits is 0, it was certainly never added. If all are 1, it was probably added, but other items may have set those same bits, a false positive. You trade a small error rate for a huge memory saving.',
@@ -29,8 +30,8 @@ export const hashBloomFilter: AlgoDef<In> = {
   ],
   presets: [
     { label: 'Mixed queries', input: { add: ['cat', 'dog', 'fish'], queries: ['cat', 'bird', 'dog', 'eel'] } },
-    { label: 'Nearly full array', input: { add: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], queries: ['x', 'y', 'z', 'a'] } },
-    { label: 'Empty filter', input: { add: [], queries: ['hello'] } },
+    { label: 'What if almost every switch is on?', input: { add: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], queries: ['x', 'y', 'z', 'a'] } },
+    { label: 'What if nothing was ever added?', input: { add: [], queries: ['hello'] } },
   ],
   random: (rng) => {
     const w = () => Array.from({ length: randInt(rng, 1, 3) }, () => 'abcdef'[randInt(rng, 0, 5)]).join('');
@@ -41,13 +42,13 @@ export const hashBloomFilter: AlgoDef<In> = {
     const bits: number[] = Array(M).fill(0);
     const out: boolean[] = [];
     const view = (hl: number[] = [], m: Mark = 'active') => [
-      { kind: 'array' as const, title: `Bit array (m = ${M})`, items: [...bits], marks: Object.fromEntries([...bits.map((b, k) => [k, b ? 'visited' : 'dim']), ...hl.map((k) => [k, m])]) as Record<number, Mark> },
-      { kind: 'array' as const, title: 'Query answers (true = possibly present)', items: out.map(String) },
+      { kind: 'array' as const, title: `Row of ${M} switches: lit = on. Highlighted ones are the ones this word uses`, items: [...bits], marks: Object.fromEntries([...bits.map((b, k) => [k, b ? 'visited' : 'dim']), ...hl.map((k) => [k, m])]) as Record<number, Mark> },
+      { kind: 'array' as const, title: 'Answers so far (true = maybe seen, false = definitely never added)', items: out.map(String) },
     ];
-    rec.frame({ line: 'init', note: `All ${M} bits start at 0. Each item will use three hash functions to choose three bit positions.`, panels: view(), vars: { m: M, k: 3 } });
+    rec.frame({ line: 'init', note: `A row of ${M} switches, all off. Every word flips three switches, chosen by its own pattern. Later, if any of a word's three switches is off, it was surely never added.`, panels: view(), vars: { m: M, k: 3 } });
     for (const w of add) {
       const ps = positions(w); for (const p of ps) { bits[p] = 1; rec.write(); }
-      rec.frame({ line: 'add', note: `add("${w}"): the hashes point to bits ${ps.join(', ')}. Set them all to 1.`, panels: view(ps, 'found'), vars: { item: w } });
+      rec.frame({ line: 'add', note: `Adding "${w}": turn on its three switches. We store no words at all, only switches.`, panels: view(ps, 'found'), vars: { item: w } });
     }
     for (const w of queries) {
       const ps = positions(w);
@@ -55,9 +56,9 @@ export const hashBloomFilter: AlgoDef<In> = {
       const zero = ps.find((p) => bits[p] === 0);
       const res = zero === undefined;
       out.push(res);
-      rec.frame({ line: 'query', note: res ? `query("${w}"): bits ${ps.join(', ')} are all 1, so it is possibly present (it may be a false positive).` : `query("${w}"): bit ${zero} is 0. If "${w}" had been added that bit would be 1, so it is definitely absent.`, panels: view(ps, res ? 'compare' : 'swap'), vars: { item: w, result: res } });
+      rec.frame({ line: 'query', note: res ? `Is "${w}" there? All three of its switches are on, so the answer is maybe. Other words could have lit those same switches, which makes this a possible false alarm.` : `Is "${w}" there? One of its switches is off. Adding it would have switched that on, so it is definitely not there.`, panels: view(ps, res ? 'compare' : 'swap'), vars: { item: w, result: res } });
     }
-    rec.frame({ line: 'done', note: `${bits.filter(Boolean).length} of ${M} bits are set. The fuller the array, the more false positives.`, panels: view(), vars: { set: bits.filter(Boolean).length } });
+    rec.frame({ line: 'done', note: `${bits.filter(Boolean).length} of ${M} switches are on. A "no" is always trustworthy, but a "maybe" gets less reliable the more switches are lit.`, panels: view(), vars: { set: bits.filter(Boolean).length } });
     return out;
   },
   reference({ add, queries }) {

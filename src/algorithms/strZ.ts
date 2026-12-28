@@ -5,6 +5,7 @@ interface In { s: string }
 
 export const strZ: AlgoDef<In> = {
   id: 'str-z',
+  layout: 'columns',
   title: 'Z-function',
   summary: 'For every position, the length of the longest substring starting there that matches a prefix of the whole string, computed in linear time.',
   intuition: 'Keep the rightmost segment [l, r) that is known to equal a prefix. Any position i inside it mirrors position i - l near the start, so you can start from the mirrored answer instead of from zero and only extend past r.',
@@ -27,8 +28,8 @@ export const strZ: AlgoDef<In> = {
   ],
   presets: [
     { label: 'aabxaab', input: { s: 'aabxaab' } },
-    { label: 'All the same', input: { s: 'aaaa' } },
-    { label: 'No repeats', input: { s: 'abcd' } },
+    { label: 'What if every letter is the same?', input: { s: 'aaaa' } },
+    { label: 'What if nothing repeats?', input: { s: 'abcd' } },
     { label: 'Periodic', input: { s: 'abababa' } },
   ],
   random: (rng) => ({ s: Array.from({ length: randInt(rng, 2, 10) }, () => 'ab'[randInt(rng, 0, 1)]).join('') }),
@@ -38,25 +39,25 @@ export const strZ: AlgoDef<In> = {
     const n = s.length; const z: number[] = Array(n).fill(0); z[0] = n;
     let l = 0; let r = 0;
     const view = (i: number, marks: Record<number, Mark> = {}) => [
-      { kind: 'array' as const, title: 'String (box [l, r) is the rightmost known prefix match)', items: s.split(''), marks, range: r > l ? ([l, r - 1] as [number, number]) : undefined, pointers: [{ name: 'i', index: Math.min(i, n - 1) }] },
-      { kind: 'array' as const, title: 'z', items: [...z], marks: Object.fromEntries(z.map((_, k) => [k, k <= i ? 'done' : 'dim'])) as Record<number, Mark> },
+      { kind: 'array' as const, title: 'The string: outlined box is the farthest stretch that copies the start', items: s.split(''), marks, range: r > l ? ([l, r - 1] as [number, number]) : undefined, pointers: [{ name: 'checking', index: Math.min(i, n - 1) }] },
+      { kind: 'array' as const, title: 'How long each position matches the start of the string', items: [...z], marks: Object.fromEntries(z.map((_, k) => [k, k <= i ? 'done' : 'dim'])) as Record<number, Mark> },
     ];
-    rec.frame({ line: 'init', note: 'z[0] is n by convention. The box [l, r) is empty.', panels: view(0), vars: { l, r } });
+    rec.frame({ line: 'init', note: 'For every position we want to know how many letters from there on copy the beginning of the string. We will reuse what we already learned instead of re-reading letters. No box exists yet.', panels: view(0), vars: { l, r } });
     for (let i = 1; i < n; i++) {
       if (i < r) {
         z[i] = Math.min(r - i, z[i - l]); rec.write();
-        rec.frame({ line: 'reuse', note: `Position ${i} is inside the box [${l}, ${r}), so it mirrors position ${i - l}. Start from min(${r} - ${i}, z[${i - l}]) = ${z[i]} without comparing anything.`, panels: view(i, { [i]: 'active', [i - l]: 'compare' }), vars: { i, l, r, z: z[i] } });
+        rec.frame({ line: 'reuse', note: `This position is inside the box, and everything inside the box is a copy of the start. So the answer here is already known from its twin near the start: at least ${z[i]}, with zero letter comparisons.`, panels: view(i, { [i]: 'active', [i - l]: 'compare' }), vars: { i, l, r, z: z[i] } });
       }
       while (i + z[i] < n) {
         rec.compare();
         if (s[z[i]] !== s[i + z[i]]) break;
         z[i]++; rec.write();
-        rec.frame({ line: 'extend', note: `s[${z[i] - 1}] = s[${i + z[i] - 1}] = '${s[z[i] - 1]}': the match grows, z[${i}] = ${z[i]}.`, panels: view(i, { [i + z[i] - 1]: 'found', [z[i] - 1]: 'found' }), vars: { i, z: z[i] } });
+        rec.frame({ line: 'extend', note: `Letter '${s[z[i] - 1]}' matches the start's letter, so this position now matches ${z[i]} letter${z[i] === 1 ? '' : 's'} of the start.`, panels: view(i, { [i + z[i] - 1]: 'found', [z[i] - 1]: 'found' }), vars: { i, z: z[i] } });
       }
-      if (i + z[i] > r) { l = i; r = i + z[i]; rec.frame({ line: 'box', note: `Reached ${r}, farther than before, so the box moves to [${l}, ${r}).`, panels: view(i, { [i]: 'active' }), vars: { i, l, r } }); }
-      else rec.frame({ line: 'box', note: `z[${i}] = ${z[i]}; the box [${l}, ${r}) is unchanged.`, panels: view(i, { [i]: 'visited' }), vars: { i, l, r } });
+      if (i + z[i] > r) { l = i; r = i + z[i]; rec.frame({ line: 'box', note: `This match reaches farther right than any before it, so the box moves here.`, panels: view(i, { [i]: 'active' }), vars: { i, l, r } }); }
+      else rec.frame({ line: 'box', note: `This position matches ${z[i]} letter${z[i] === 1 ? '' : 's'}. The box stays where it was.`, panels: view(i, { [i]: 'visited' }), vars: { i, l, r } });
     }
-    rec.frame({ line: 'done', note: 'Z array complete.', panels: view(n - 1), vars: {} });
+    rec.frame({ line: 'done', note: `Done for all ${n} positions. The box only ever moved forward, so letters were read about ${n} times in total instead of ${n} times ${n}.`, panels: view(n - 1), vars: {} });
     return z;
   },
   reference({ s }) {

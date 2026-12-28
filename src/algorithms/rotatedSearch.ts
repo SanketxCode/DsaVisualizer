@@ -30,8 +30,8 @@ export const rotatedSearch: AlgoDef<In> = {
   ],
   presets: [
     { label: 'Target in right run', input: { a: [4, 5, 6, 7, 0, 1, 2], target: 0 } },
-    { label: 'Target in left run', input: { a: [4, 5, 6, 7, 0, 1, 2], target: 5 } },
-    { label: 'Not present', input: { a: [4, 5, 6, 7, 0, 1, 2], target: 3 } },
+    { label: 'What if the target is in the left run?', input: { a: [4, 5, 6, 7, 0, 1, 2], target: 5 } },
+    { label: 'What if it is not there?', input: { a: [4, 5, 6, 7, 0, 1, 2], target: 3 } },
     { label: 'Not rotated', input: { a: [1, 2, 3, 4, 5], target: 4 } },
     { label: 'Single element', input: { a: [1], target: 0 } },
   ],
@@ -53,29 +53,29 @@ export const rotatedSearch: AlgoDef<In> = {
       for (let k = 0; k < a.length; k++) if (k < lo || k > hi) m[k] = 'dim';
       if (mid !== null) m[mid] = 'active';
       Object.assign(m, hot);
-      return [{ kind: 'array' as const, items: [...a], marks: m, range: lo <= hi ? ([lo, hi] as [number, number]) : undefined, pointers: [{ name: 'lo', index: Math.max(lo, 0) }, { name: 'hi', index: Math.max(hi, 0) }, ...(mid !== null ? [{ name: 'mid', index: mid }] : [])] }];
+      return [{ kind: 'array' as const, title: 'Rotated sorted list: greyed-out part is already ruled out', items: [...a], marks: m, range: lo <= hi ? ([lo, hi] as [number, number]) : undefined, pointers: [{ name: 'search start', index: Math.max(lo, 0) }, { name: 'search end', index: Math.max(hi, 0) }, ...(mid !== null ? [{ name: 'middle', index: mid }] : [])] }];
     };
-    rec.frame({ line: 'init', note: `Looking for ${target} in a rotated sorted array.`, panels: view(null), vars: { lo, hi, target } });
+    rec.frame({ line: 'init', note: `We want ${target} in a sorted list that was rotated, so it breaks into two sorted runs. At every step at least one half is still in perfect order, and that is the half we can reason about.`, panels: view(null), vars: { lo, hi, target } });
     while (lo <= hi) {
       const mid = lo + ((hi - lo) >> 1);
       rec.compare();
       if (a[mid] === target) {
-        rec.frame({ line: 'found', note: `a[${mid}] = ${a[mid]} is the target. Found.`, panels: view(mid, { [mid]: 'found' }), vars: { lo, hi, mid } });
+        rec.frame({ line: 'found', note: `The middle value is ${a[mid]}, exactly what we want. Found it.`, panels: view(mid, { [mid]: 'found' }), vars: { lo, hi, mid } });
         return mid;
       }
       if (a[lo] <= a[mid]) {
         const inside = a[lo] <= target && target < a[mid];
-        rec.frame({ line: 'leftSorted', note: `a[lo]=${a[lo]} <= a[mid]=${a[mid]}, so [lo..mid] has no rotation point and is sorted.`, panels: view(mid, Object.fromEntries(Array.from({ length: mid - lo + 1 }, (_, k) => [lo + k, k === mid - lo ? 'active' : 'visited' as Mark]))), vars: { lo, hi, mid } });
-        rec.frame({ line: 'goLeft', note: inside ? `${target} is between ${a[lo]} and ${a[mid]}, so it can only be in the sorted left half: hi = ${mid - 1}.` : `${target} is not in the range [${a[lo]}, ${a[mid]}) of the sorted left half, so look right: lo = ${mid + 1}.`, panels: view(mid), vars: { lo, hi, mid, inLeft: inside } });
+        rec.frame({ line: 'leftSorted', note: `The left end (${a[lo]}) is not bigger than the middle (${a[mid]}), so the left half climbs smoothly with no break. It is the sorted half.`, panels: view(mid, Object.fromEntries(Array.from({ length: mid - lo + 1 }, (_, k) => [lo + k, k === mid - lo ? 'active' : 'visited' as Mark]))), vars: { lo, hi, mid } });
+        rec.frame({ line: 'goLeft', note: inside ? `${target} fits between ${a[lo]} and ${a[mid]}, so if it exists it must be in this sorted half. Throw away the right half.` : `${target} does not fit between ${a[lo]} and ${a[mid]}, so it cannot be in this sorted half. Throw it away and look right.`, panels: view(mid), vars: { lo, hi, mid, inLeft: inside } });
         if (inside) hi = mid - 1; else lo = mid + 1;
       } else {
         const inside = a[mid] < target && target <= a[hi];
-        rec.frame({ line: 'rightSorted', note: `a[lo]=${a[lo]} > a[mid]=${a[mid]}, so the rotation point is on the left and [mid..hi] is sorted.`, panels: view(mid, Object.fromEntries(Array.from({ length: hi - mid + 1 }, (_, k) => [mid + k, k === 0 ? 'active' : 'visited' as Mark]))), vars: { lo, hi, mid } });
-        rec.frame({ line: 'goRight', note: inside ? `${target} is between ${a[mid]} and ${a[hi]}, so it can only be in the sorted right half: lo = ${mid + 1}.` : `${target} is not in (${a[mid]}, ${a[hi]}] of the sorted right half, so look left: hi = ${mid - 1}.`, panels: view(mid), vars: { lo, hi, mid, inRight: inside } });
+        rec.frame({ line: 'rightSorted', note: `The left end (${a[lo]}) is bigger than the middle (${a[mid]}), so the break is in the left half. That means the right half is the sorted one.`, panels: view(mid, Object.fromEntries(Array.from({ length: hi - mid + 1 }, (_, k) => [mid + k, k === 0 ? 'active' : 'visited' as Mark]))), vars: { lo, hi, mid } });
+        rec.frame({ line: 'goRight', note: inside ? `${target} fits between ${a[mid]} and ${a[hi]}, so it must be in this sorted half. Throw away the left half.` : `${target} does not fit between ${a[mid]} and ${a[hi]}, so it cannot be here. Throw this half away and look left.`, panels: view(mid), vars: { lo, hi, mid, inRight: inside } });
         if (inside) lo = mid + 1; else hi = mid - 1;
       }
     }
-    rec.frame({ line: 'miss', note: 'The range is empty: the target is not in the array.', panels: view(null), vars: { lo, hi } });
+    rec.frame({ line: 'miss', note: `Nothing is left to search, so ${target} is not in the list. We still needed only about ${Math.ceil(Math.log2(a.length + 1))} halvings for ${a.length} numbers.`, panels: view(null), vars: { lo, hi } });
     return -1;
   },
   reference: ({ a, target }) => a.indexOf(target),

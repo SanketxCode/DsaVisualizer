@@ -4,6 +4,7 @@ import { parseNumbers } from './util';
 
 export const radixSort: AlgoDef<number[]> = {
   id: 'sort-radix',
+  layout: 'columns',
   title: 'Radix Sort (LSD)',
   summary: 'Sort by the last digit, then the next, and so on, using a stable sort at each digit.',
   intuition: 'Sorting by the least significant digit first and then stably by each higher digit leaves the array sorted: the last pass dominates the order, and stability preserves the earlier passes as tie-breakers. Each pass is a counting sort over only 10 buckets.',
@@ -26,9 +27,9 @@ export const radixSort: AlgoDef<number[]> = {
   ],
   presets: [
     { label: 'Classic', input: [170, 45, 75, 90, 802, 24, 2, 66] },
-    { label: 'Same digit count', input: [321, 123, 213, 132, 312] },
+    { label: 'What if all numbers have the same length?', input: [321, 123, 213, 132, 312] },
     { label: 'Already sorted', input: [5, 12, 40, 100] },
-    { label: 'Duplicates', input: [33, 3, 33, 13, 3] },
+    { label: 'What if numbers repeat?', input: [33, 3, 33, 13, 3] },
   ],
   random: (rng) => Array.from({ length: randInt(rng, 3, 9) }, () => randInt(rng, 0, rng() < 0.5 ? 99 : 999)),
   format: (a) => a.join(', '),
@@ -45,22 +46,22 @@ export const radixSort: AlgoDef<number[]> = {
       rec.write(10);
       const out = new Array<number | null>(n).fill(null);
       const view = (ma: Record<number, Mark> = {}, mo: Record<number, Mark> = {}) => [
-        { kind: 'array' as const, title: `array (digit at ${exp}s place shown in the next row)`, items: [...a], marks: ma },
-        { kind: 'array' as const, title: 'digit being sorted', items: a.map(dig), marks: ma },
-        { kind: 'array' as const, title: 'output of this pass', items: [...out], marks: mo },
+        { kind: 'array' as const, title: 'Numbers in their current order', items: [...a], marks: ma },
+        { kind: 'array' as const, title: `Only the ${exp === 1 ? 'ones' : exp + 's'} digit of each number`, items: a.map(dig), marks: ma },
+        { kind: 'array' as const, title: 'Result of this pass', items: [...out], marks: mo },
       ];
-      rec.frame({ line: 'digit', note: `Pass on the ${exp}s digit. Count the digits, then prefix-sum to get each digit's end position.`, panels: view(), vars: { exp } });
+      rec.frame({ line: 'digit', note: `Sort by one digit only: the ${exp === 1 ? 'ones' : exp + 's'} digit. Later passes handle bigger digits, and because each pass keeps ties in their earlier order, the earlier work is never undone.`, panels: view(), vars: { exp } });
       for (let i = n - 1; i >= 0; i--) {
         const d = dig(a[i]);
         out[--count[d]] = a[i];
         rec.write();
-        rec.frame({ line: 'place', note: `${a[i]} has digit ${d}: it goes to output[${count[d]}]. Right to left keeps equal digits in their earlier order (stable).`, panels: view({ [i]: 'active' }, { [count[d]]: 'found' }), vars: { exp, i, digit: d } });
+        rec.frame({ line: 'place', note: `${a[i]} has digit ${d}, so it goes in the next free seat among the ${d}s. Going from the right keeps numbers with the same digit in their old order, which is the secret of this method.`, panels: view({ [i]: 'active' }, { [count[d]]: 'found' }), vars: { exp, i, digit: d } });
       }
       a = out as number[];
-      rec.frame({ line: 'copy', note: `After this pass the array is sorted by its last ${String(exp).length} digit(s).`, panels: [{ kind: 'array' as const, title: 'array', items: [...a] }], vars: { exp } });
+      rec.frame({ line: 'copy', note: `Now the numbers are in order by their last ${String(exp).length} digit${String(exp).length === 1 ? '' : 's'}. Each pass adds one more digit of correctness.`, panels: [{ kind: 'array' as const, title: 'Numbers after this pass', items: [...a] }], vars: { exp } });
       if (Math.floor(max / exp) < 10) break;
     }
-    rec.frame({ line: 'ret', note: 'All digits processed: sorted.', panels: [{ kind: 'array' as const, title: 'array', items: [...a] }], vars: {} });
+    rec.frame({ line: 'ret', note: `All ${String(max).length} digit pass${String(max).length === 1 ? '' : 'es'} done, so the ${n} numbers are fully sorted without ever comparing two numbers directly.`, panels: [{ kind: 'array' as const, title: 'Sorted numbers', items: [...a] }], vars: {} });
     return a;
   },
   reference: (input) => [...input].sort((x, y) => x - y),

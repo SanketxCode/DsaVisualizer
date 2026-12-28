@@ -5,6 +5,7 @@ interface In { a: number[]; b: number[] }
 
 export const medianSorted: AlgoDef<In> = {
   id: 'arr-median-two-sorted',
+  layout: 'columns',
   title: 'Median of Two Sorted Arrays',
   summary: 'Binary search for a cut in the shorter array so that the left parts of both arrays form the lower half of the merged order.',
   intuition: 'The median splits the combined elements into a lower half and an upper half. Choose i elements from A and j = half - i from B for the lower half. The cut is correct exactly when every left element is <= every right element, which only needs two cross checks (A left vs B right, B left vs A right) because each array is already sorted. i is binary searched.',
@@ -30,8 +31,8 @@ export const medianSorted: AlgoDef<In> = {
   presets: [
     { label: 'Odd total', input: { a: [1, 3], b: [2] } },
     { label: 'Even total', input: { a: [1, 2], b: [3, 4] } },
-    { label: 'One empty', input: { a: [], b: [2, 3] } },
-    { label: 'Disjoint ranges', input: { a: [1, 2, 3], b: [10, 11, 12, 13] } },
+    { label: 'What if one list is empty?', input: { a: [], b: [2, 3] } },
+    { label: 'What if the lists do not overlap at all?', input: { a: [1, 2, 3], b: [10, 11, 12, 13] } },
     { label: 'Interleaved', input: { a: [1, 4, 7, 9], b: [2, 3, 8] } },
   ],
   random(rng) {
@@ -56,11 +57,11 @@ export const medianSorted: AlgoDef<In> = {
       for (let k = 0; k < i; k++) ma[k] = 'visited';
       for (let k = 0; k < j; k++) mb[k] = 'visited';
       return [
-        { kind: 'array' as const, title: swapped ? 'shorter array (second input)' : 'shorter array A', items: [...A], marks: ma },
-        { kind: 'array' as const, title: swapped ? 'longer array (first input)' : 'longer array B', items: [...B], marks: mb },
+        { kind: 'array' as const, title: swapped ? 'Shorter list: grey part goes in the lower half' : 'Shorter list: grey part goes in the lower half', items: [...A], marks: ma },
+        { kind: 'array' as const, title: swapped ? 'Longer list: grey part goes in the lower half' : 'Longer list: grey part goes in the lower half', items: [...B], marks: mb },
       ];
     };
-    rec.frame({ line: 'init', note: `Total ${m + n} elements, so the lower half has ${half}. Binary search how many of those come from the shorter array (0..${m}).`, panels: view(0, 0), vars: { m, n, half } });
+    rec.frame({ line: 'init', note: `Together there are ${m + n} numbers, so the lower half holds ${half}. We never merge the lists. We only decide how many of the lower half come from the shorter list, by making a cut and checking it, the same way binary search narrows down.`, panels: view(0, 0), vars: { m, n, half } });
     while (lo <= hi) {
       const i = (lo + hi) >> 1;
       const j = half - i;
@@ -71,17 +72,17 @@ export const medianSorted: AlgoDef<In> = {
       const f = (x: number) => (Number.isFinite(x) ? String(x) : x > 0 ? '+inf' : '-inf');
       rec.compare(2);
       const vars = { lo, hi, i, j, aLeft: f(aL), aRight: f(aR), bLeft: f(bL), bRight: f(bR) };
-      rec.frame({ line: 'edges', note: `Take ${i} from the shorter array and ${j} from the longer for the lower half (shaded). Neighbours at the cut: A ${f(aL)} | ${f(aR)}, B ${f(bL)} | ${f(bR)}.`, panels: view(i, j), vars });
+      rec.frame({ line: 'edges', note: `Try a cut: ${i} numbers from the shorter list and ${j} from the longer one form the lower half (grey). A good cut has nothing on the left bigger than anything on the right.`, panels: view(i, j), vars });
       if (aL <= bR && bL <= aR) {
         const med = (m + n) % 2 ? Math.max(aL, bL) : (Math.max(aL, bL) + Math.min(aR, bR)) / 2;
-        rec.frame({ line: 'ok', note: `${f(aL)} <= ${f(bR)} and ${f(bL)} <= ${f(aR)}: every left element is <= every right element. Median = ${med}.`, panels: view(i, j), vars: { ...vars, median: med } });
+        rec.frame({ line: 'ok', note: `The cut is perfect: everything on the left is no bigger than everything on the right. The median sits right at the cut, and it is ${med}.`, panels: view(i, j), vars: { ...vars, median: med } });
         return med;
       }
       if (aL > bR) {
-        rec.frame({ line: 'less', note: `A left ${f(aL)} > B right ${f(bR)}: we took too many from A. hi = ${i - 1}.`, panels: view(i, j), vars });
+        rec.frame({ line: 'less', note: `A number on the left of the shorter list (${f(aL)}) is bigger than one on the right of the longer list (${f(bR)}). We took too many from the shorter list, so move the cut left.`, panels: view(i, j), vars });
         hi = i - 1;
       } else {
-        rec.frame({ line: 'more', note: `B left ${f(bL)} > A right ${f(aR)}: we took too few from A. lo = ${i + 1}.`, panels: view(i, j), vars });
+        rec.frame({ line: 'more', note: `A number on the left of the longer list (${f(bL)}) is bigger than one on the right of the shorter list (${f(aR)}). We took too few from the shorter list, so move the cut right.`, panels: view(i, j), vars });
         lo = i + 1;
       }
     }

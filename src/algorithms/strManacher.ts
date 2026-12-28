@@ -5,6 +5,7 @@ interface In { s: string }
 
 export const strManacher: AlgoDef<In> = {
   id: 'str-manacher',
+  layout: 'columns',
   title: 'Manacher: Longest Palindromic Substring',
   summary: 'Expand around every centre, but reuse mirrored palindrome radii inside the rightmost palindrome to stay linear.',
   intuition: 'Insert # between characters so every palindrome has a single centre. Inside a big palindrome centred at c, the left half mirrors the right half, so the radius at i is at least min(its mirror radius, distance to the right edge). Only the part beyond the edge needs fresh comparisons.',
@@ -27,8 +28,8 @@ export const strManacher: AlgoDef<In> = {
   ],
   presets: [
     { label: 'babad', input: { s: 'babad' } },
-    { label: 'Even palindrome', input: { s: 'cbbd' } },
-    { label: 'Whole string', input: { s: 'racecar' } },
+    { label: 'What if the palindrome has even length?', input: { s: 'cbbd' } },
+    { label: 'What if the whole string is one?', input: { s: 'racecar' } },
     { label: 'Single char', input: { s: 'a' } },
   ],
   random: (rng) => ({ s: Array.from({ length: randInt(rng, 1, 9) }, () => 'ab'[randInt(rng, 0, 1)]).join('') }),
@@ -39,28 +40,28 @@ export const strManacher: AlgoDef<In> = {
     const p: number[] = Array(m).fill(0);
     let c = 0; let r = 0; let best = 0;
     const view = (i: number, marks: Record<number, Mark> = {}) => [
-      { kind: 'array' as const, title: 'Transformed string (# between characters)', items: t.split(''), marks, range: r > c ? ([c - p[c], r] as [number, number]) : undefined, pointers: [{ name: 'i', index: Math.min(i, m - 1) }, { name: 'c', index: c }] },
-      { kind: 'array' as const, title: 'p = palindrome radius at each centre', items: [...p], marks: Object.fromEntries(p.map((_, k) => [k, k <= i ? 'done' : 'dim'])) as Record<number, Mark> },
+      { kind: 'array' as const, title: 'The string with # between letters, so every palindrome has a clear middle', items: t.split(''), marks, range: r > c ? ([c - p[c], r] as [number, number]) : undefined, pointers: [{ name: 'middle being tested', index: Math.min(i, m - 1) }, { name: 'widest palindrome centre', index: c }] },
+      { kind: 'array' as const, title: 'How far the mirror image extends around each middle', items: [...p], marks: Object.fromEntries(p.map((_, k) => [k, k <= i ? 'done' : 'dim'])) as Record<number, Mark> },
     ];
-    rec.frame({ line: 'init', note: 'With # inserted, every palindrome (odd or even) has one centre. p[i] will be its radius.', panels: view(0), vars: { m } });
+    rec.frame({ line: 'init', note: 'A palindrome reads the same backwards. Adding # between letters gives every palindrome, odd or even length, one clear middle. For each middle we measure how far it mirrors outward.', panels: view(0), vars: { m } });
     for (let i = 0; i < m; i++) {
       if (i < r) {
         const mi = 2 * c - i;
         p[i] = Math.min(r - i, p[mi]); rec.write();
-        rec.frame({ line: 'mirror', note: `Centre ${i} is inside the palindrome centred at ${c} (right edge ${r}). Its mirror ${mi} has radius ${p[mi]}, capped by the distance to the edge ${r - i}: start at ${p[i]}.`, panels: view(i, { [i]: 'active', [mi]: 'compare' }), vars: { i, c, r, p: p[i] } });
+        rec.frame({ line: 'mirror', note: `This middle lies inside a bigger palindrome, so its mirror image on the other side tells us a head start: we already know it reaches at least ${p[i]} without checking letters.`, panels: view(i, { [i]: 'active', [mi]: 'compare' }), vars: { i, c, r, p: p[i] } });
       }
       while (i - p[i] - 1 >= 0 && i + p[i] + 1 < m) {
         rec.compare();
         if (t[i - p[i] - 1] !== t[i + p[i] + 1]) break;
         p[i]++; rec.write();
-        rec.frame({ line: 'expand', note: `'${t[i - p[i]]}' on both sides of centre ${i}: the palindrome grows to radius ${p[i]}.`, panels: view(i, { [i - p[i]]: 'found', [i + p[i]]: 'found', [i]: 'active' }), vars: { i, p: p[i] } });
+        rec.frame({ line: 'expand', note: `Same letter on both sides, so this palindrome grows wider.`, panels: view(i, { [i - p[i]]: 'found', [i + p[i]]: 'found', [i]: 'active' }), vars: { i, p: p[i] } });
       }
       if (i + p[i] > r) { c = i; r = i + p[i]; }
       if (p[i] > p[best]) best = i;
-      rec.frame({ line: 'edge', note: `p[${i}] = ${p[i]}. Rightmost palindrome: centre ${c}, edge ${r}. Longest so far has length ${p[best]}.`, panels: view(i, { [i]: 'visited' }), vars: { i, c, r, best: p[best] } });
+      rec.frame({ line: 'edge', note: `This middle spreads ${p[i]} out. The longest palindrome so far is ${p[best]} letters long.`, panels: view(i, { [i]: 'visited' }), vars: { i, c, r, best: p[best] } });
     }
     const start = (best - p[best]) / 2; const out = s.slice(start, start + p[best]);
-    rec.frame({ line: 'done', note: `Longest palindrome: "${out}" (length ${p[best]}, from index ${start}). Ties keep the leftmost.`, panels: view(m - 1, Object.fromEntries(Array.from({ length: 2 * p[best] + 1 }, (_, k) => [best - p[best] + k, 'found'])) as Record<number, Mark>), vars: { length: p[best] } });
+    rec.frame({ line: 'done', note: `The longest palindrome is "${out}", ${p[best]} letters long. Mirrors let us reuse earlier work, so ${s.length} letters needed about ${m} middles, not a fresh expansion at each.`, panels: view(m - 1, Object.fromEntries(Array.from({ length: 2 * p[best] + 1 }, (_, k) => [best - p[best] + k, 'found'])) as Record<number, Mark>), vars: { length: p[best] } });
     return out;
   },
   reference({ s }) {

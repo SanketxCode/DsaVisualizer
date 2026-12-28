@@ -29,8 +29,8 @@ export const quickSelect: AlgoDef<In> = {
   presets: [
     { label: '3rd smallest', input: { a: [7, 10, 4, 3, 20, 15], k: 3 } },
     { label: 'Smallest', input: { a: [9, 4, 8, 1, 6], k: 1 } },
-    { label: 'Largest', input: { a: [9, 4, 8, 1, 6], k: 5 } },
-    { label: 'Duplicates', input: { a: [3, 3, 3, 1, 2, 2], k: 4 } },
+    { label: 'What if we ask for the largest?', input: { a: [9, 4, 8, 1, 6], k: 5 } },
+    { label: 'What if numbers repeat?', input: { a: [3, 3, 3, 1, 2, 2], k: 4 } },
   ],
   random(rng) { const n = randInt(rng, 1, 10); return { a: Array.from({ length: n }, () => randInt(rng, 1, 30)), k: randInt(rng, 1, n) }; },
   format: (i) => `${i.a.join(', ')} | k=${i.k}`,
@@ -43,9 +43,9 @@ export const quickSelect: AlgoDef<In> = {
       const m: Record<number, Mark> = {};
       for (let x = 0; x < a.length; x++) if (x < lo || x > hi) m[x] = 'dim';
       Object.assign(m, hot);
-      return [{ kind: 'bars' as const, items: [...a], marks: m, pointers: [{ name: 'target', index: t }, ...ptr] }];
+      return [{ kind: 'bars' as const, title: 'Numbers as bars: greyed-out ones are ruled out, the arrow marks where the answer would sit if sorted', items: [...a], marks: m, pointers: [{ name: 'answer seat', index: t }, ...ptr] }];
     };
-    rec.frame({ line: 'init', note: `We want the element that would sit at sorted index ${t} (k = ${k}).`, panels: view(), vars: { k, target: t } });
+    rec.frame({ line: 'init', note: `We want number ${k} in sorted order, but without sorting everything. Trick: split the numbers around a pivot, then only keep digging on the side that holds our answer seat.`, panels: view(), vars: { k, target: t } });
     while (lo <= hi) {
       const pv = a[hi];
       let i = lo - 1;
@@ -56,16 +56,16 @@ export const quickSelect: AlgoDef<In> = {
       [a[i + 1], a[hi]] = [a[hi], a[i + 1]];
       rec.write(2);
       const p = i + 1;
-      rec.frame({ line: 'loop', note: `Partitioned a[${lo}..${hi}] around ${pv}: it lands at index ${p}, with smaller-or-equal values to its left and larger to its right.`, panels: view({ [p]: 'active' }), vars: { lo, hi, p, target: t } });
+      rec.frame({ line: 'loop', note: `The pivot ${pv} is now in its final sorted seat: smaller numbers are to its left and bigger ones to its right. We do not know the order inside each side, and we do not need to.`, panels: view({ [p]: 'active' }), vars: { lo, hi, p, target: t } });
       if (p === t) {
-        rec.frame({ line: 'hit', note: `The pivot index ${p} is the target index. ${a[p]} is the answer.`, panels: view({ [p]: 'found' }), vars: { answer: a[p] } });
+        rec.frame({ line: 'hit', note: `The pivot landed exactly on the answer seat, so ${a[p]} is number ${k} in sorted order. We never sorted the rest.`, panels: view({ [p]: 'found' }), vars: { answer: a[p] } });
         return a[p];
       }
       if (t < p) {
-        rec.frame({ line: 'goL', note: `Target index ${t} < ${p}: it is in the left part. Discard the pivot and everything right of it.`, panels: view({ [p]: 'compare' }), vars: { lo, hi, p } });
+        rec.frame({ line: 'goL', note: `Our answer seat is left of the pivot, so the whole right side can be thrown away.`, panels: view({ [p]: 'compare' }), vars: { lo, hi, p } });
         hi = p - 1;
       } else {
-        rec.frame({ line: 'goR', note: `Target index ${t} > ${p}: it is in the right part. Discard the pivot and everything left of it.`, panels: view({ [p]: 'compare' }), vars: { lo, hi, p } });
+        rec.frame({ line: 'goR', note: `Our answer seat is right of the pivot, so the whole left side can be thrown away.`, panels: view({ [p]: 'compare' }), vars: { lo, hi, p } });
         lo = p + 1;
       }
     }
