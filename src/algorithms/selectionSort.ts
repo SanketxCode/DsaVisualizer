@@ -57,7 +57,7 @@ export const selectionSort: AlgoDef<number[]> = {
       if (m !== i) {
         [a[i], a[m]] = [a[m], a[i]];
         rec.write(2);
-        rec.frame({ line: 'swap', note: `Scan finished: ${a[m]} is the smallest left. Swap it into the next place, and it never moves again.`, panels: view({ [i]: 'swap', [m]: 'swap' }), vars: { i, minIdx: m } });
+        rec.frame({ line: 'swap', note: `Scan finished: ${a[i]} is the smallest left. Swap it into the next place, and it never moves again.`, panels: view({ [i]: 'swap', [m]: 'swap' }), vars: { i, minIdx: m } });
       } else {
         rec.frame({ line: 'swap', note: `${a[i]} is already the smallest left, so it stays put.`, panels: view({ [i]: 'found' }), vars: { i } });
       }
