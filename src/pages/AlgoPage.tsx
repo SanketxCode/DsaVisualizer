@@ -99,9 +99,9 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
           )}
 
           <section className="mt-4 rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-900/50 p-4 sm:p-6" aria-label="Visualisation">
-            <div className="sticky top-14 z-10 mb-6 rounded-xl border border-cyan-400/40 bg-slate-900 px-4 py-2.5 shadow-lg shadow-slate-950/60 sm:py-3" role="status" aria-live="polite">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-cyan-300">Step {p.index + 1}</p>
-              <p className="mt-0.5 max-h-[24vh] min-h-12 overflow-y-auto text-[15px] leading-snug text-white sm:max-h-none sm:text-xl">{frame.note}</p>
+            <div className="sticky top-14 z-10 mb-6 rounded-xl border border-cyan-400/40 bg-slate-900 px-3 py-1.5 shadow-lg shadow-slate-950/60 sm:px-4 sm:py-3" role="status" aria-live="polite">
+              <p className="hidden text-[11px] font-medium uppercase tracking-wider text-cyan-300 sm:block">Step {p.index + 1}</p>
+              <p className="mt-0.5 max-h-[15vh] min-h-10 overflow-y-auto text-sm leading-snug text-white sm:max-h-none sm:min-h-12 sm:text-xl"><span className="mr-1.5 text-[11px] font-medium text-cyan-300 sm:hidden">{p.index + 1}.</span>{frame.note}</p>
             </div>
             <div ref={stageRef} style={{ minHeight: minH || undefined }} className={algo.layout === 'columns' ? 'grid items-start gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'flex min-h-56 flex-col justify-center gap-8'}>
               {frame.panels.map((pn, i) => <PanelView key={i} panel={pn} />)}
