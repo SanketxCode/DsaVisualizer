@@ -47,9 +47,9 @@ export const BarChart: React.FC<Props> = ({ array, highlights, swappingIndices, 
 
                     const swapOffset =
                         idx === leftSwapIndex
-                            ? 'translateX(20px) translateY(-10px)'
+                            ? 'translateX(14px) translateY(-8px)'
                             : idx === rightSwapIndex
-                                ? 'translateX(-20px) translateY(-10px)'
+                                ? 'translateX(-14px) translateY(-8px)'
                                 : 'translateX(0px) translateY(0px)';
 
                     return (
