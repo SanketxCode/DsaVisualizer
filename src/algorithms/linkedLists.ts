@@ -134,6 +134,7 @@ export const floydCycle: AlgoDef<CycIn> = {
 // ---------- Merge two sorted lists ----------
 export const mergeTwo: AlgoDef<{ a: number[]; b: number[] }> = {
   id: 'll-merge-two',
+  layout: 'columns',
   title: 'Merge Two Sorted Lists',
   summary: 'Repeatedly take the smaller front node of the two lists and append it to the result; when one list runs out, attach the rest of the other.',
   intuition: 'Each list is already sorted, so the smallest unplaced value is always at the front of one of them. Comparing just two numbers per step is enough.',
@@ -155,10 +156,9 @@ export const mergeTwo: AlgoDef<{ a: number[]; b: number[] }> = {
     { key: 'done', text: 'return dummy.next;' },
   ],
   presets: [
-    { label: 'Interleaved', input: { a: [1, 3, 5], b: [2, 4, 6] } },
-    { label: 'One empty', input: { a: [], b: [1, 2] } },
-    { label: 'Duplicates', input: { a: [1, 2, 2], b: [2, 3] } },
-    { label: 'All of a first', input: { a: [1, 2], b: [5, 6, 7] } },
+    { label: 'What if the two lists take turns?', input: { a: [1, 3, 5], b: [2, 4, 6] } },
+    { label: 'What if one list is entirely smaller?', input: { a: [1, 2], b: [5, 6, 7] } },
+    { label: 'What if both lists have the same value?', input: { a: [1, 2, 2], b: [2, 3] } },
   ],
   random: (rng) => ({ a: sortedArr(rng, 0, 5, 1, 9), b: sortedArr(rng, 0, 5, 1, 9) }),
   format: (i) => `${fmt(i.a)} | ${fmt(i.b)}`,
@@ -167,25 +167,25 @@ export const mergeTwo: AlgoDef<{ a: number[]; b: number[] }> = {
     const out: number[] = [];
     let i = 0, j = 0;
     const view = (ma: Record<number, Mark> = {}, mb: Record<number, Mark> = {}) => [
-      listP(a.slice(i), ma, a.length > i ? [{ name: 'a', index: 0 }] : [], 'List a (remaining)'),
-      listP(b.slice(j), mb, b.length > j ? [{ name: 'b', index: 0 }] : [], 'List b (remaining)'),
-      listP(out, out.length ? { [out.length - 1]: 'found' } : {}, out.length ? [{ name: 'tail', index: out.length - 1 }] : [], 'Merged result'),
+      listP(a.slice(i), ma, a.length > i ? [{ name: 'next from first', index: 0 }] : [], 'First list (what is left)'),
+      listP(b.slice(j), mb, b.length > j ? [{ name: 'next from second', index: 0 }] : [], 'Second list (what is left)'),
+      listP(out, out.length ? { [out.length - 1]: 'found' } : {}, out.length ? [{ name: 'last placed', index: out.length - 1 }] : [], 'The merged list so far'),
     ];
-    rec.frame({ line: 'init', note: 'A dummy node stands in front of the result so the first real node is handled like every other.', panels: view(), vars: {} });
+    rec.frame({ line: 'init', note: 'Both lists are already in order, so the smallest unplaced number is always at the front of one of them. We only ever compare those two fronts.', panels: view(), vars: {} });
     while (i < a.length && j < b.length) {
       rec.compare();
       const fromA = a[i] <= b[j];
-      rec.frame({ line: 'cmp', note: `Compare fronts: ${a[i]} vs ${b[j]}. ${fromA ? `${a[i]} is smaller or equal, so take it from a (ties go to a to stay stable).` : `${b[j]} is smaller, so take it from b.`}`, panels: view(fromA ? { 0: 'active' } : {}, fromA ? {} : { 0: 'active' }), vars: { a: a[i], b: b[j] } });
+      rec.frame({ line: 'cmp', note: `Compare the two fronts: ${a[i]} against ${b[j]}. ${fromA ? `${a[i]} is ${a[i] === b[j] ? 'equal, and ties go to the first list' : 'smaller'}, so it goes next.` : `${b[j]} is smaller, so it goes next.`}`, panels: view(fromA ? { 0: 'active' } : {}, fromA ? {} : { 0: 'active' }), vars: { a: a[i], b: b[j] } });
       if (fromA) { out.push(a[i]); i++; } else { out.push(b[j]); j++; }
       rec.write();
-      rec.frame({ line: 'link', note: `Append ${out[out.length - 1]} to the result and advance that list's pointer.`, panels: view(), vars: { size: out.length } });
+      rec.frame({ line: 'link', note: `Place ${out[out.length - 1]} at the end of the merged list and move on to the next number in the list it came from.`, panels: view(), vars: { size: out.length } });
     }
     if (i < a.length || j < b.length) {
       const rest = i < a.length ? a.slice(i) : b.slice(j);
       out.push(...rest); i = a.length; j = b.length;
-      rec.frame({ line: 'rest', note: `One list is empty. The other is already sorted and all its values are at least as large as the result, so attach it whole: ${rest.join(', ')}.`, panels: view(), vars: { size: out.length } });
+      rec.frame({ line: 'rest', note: `One list has run out. Whatever is left in the other is already in order and bigger than everything placed, so it is attached in one go: ${rest.join(', ')}.`, panels: view(), vars: { size: out.length } });
     }
-    rec.frame({ line: 'done', note: 'Merged list complete.', panels: view(), vars: { size: out.length } });
+    rec.frame({ line: 'done', note: `Takeaway: ${a.length + b.length} numbers merged in order with at most ${a.length + b.length - 1} comparisons, never looking back. Each number was looked at once.`, panels: view(), vars: { size: out.length } });
     return out;
   },
   reference({ a, b }) { return [...a, ...b].sort((x, y) => x - y); },
@@ -194,6 +194,7 @@ export const mergeTwo: AlgoDef<{ a: number[]; b: number[] }> = {
 // ---------- Remove nth from end ----------
 export const removeNth: AlgoDef<{ a: number[]; n: number }> = {
   id: 'll-remove-nth',
+  layout: 'columns',
   title: 'Remove Nth Node From End',
   summary: 'Send a fast pointer n steps ahead, then move fast and slow together; when fast reaches the last node, slow sits just before the node to delete.',
   intuition: 'The gap between the pointers stays n. When the front pointer hits the end, the back pointer is exactly n nodes from the end, so you find the position in one pass without knowing the length.',
@@ -215,32 +216,31 @@ export const removeNth: AlgoDef<{ a: number[]; n: number }> = {
     { key: 'done', text: 'return dummy.next;' },
   ],
   presets: [
-    { label: 'Remove 2nd from end', input: { a: [1, 2, 3, 4, 5], n: 2 } },
-    { label: 'Remove the head', input: { a: [1, 2, 3], n: 3 } },
-    { label: 'Remove the tail', input: { a: [1, 2, 3], n: 1 } },
-    { label: 'Single node', input: { a: [9], n: 1 } },
+    { label: 'What if we remove the 2nd from the end?', input: { a: [1, 2, 3, 4, 5], n: 2 } },
+    { label: 'What if the one to remove is the very first?', input: { a: [1, 2, 3], n: 3 } },
+    { label: 'What if the one to remove is the very last?', input: { a: [1, 2, 3], n: 1 } },
   ],
   random: (rng) => { const a = randArr(rng, 1, 8, 1, 9); return { a, n: randInt(rng, 1, a.length) }; },
   format: (i) => `${fmt(i.a)} | ${i.n}`,
   run({ a, n }, rec) {
     const items = ['dummy', ...a];
     let fast = 0, slow = 0;
-    const view = (marks: Record<number, Mark> = {}) => [listP(items, marks, [{ name: 'slow', index: slow }, { name: 'fast', index: fast }], `Remove node number ${n} from the end`)];
-    rec.frame({ line: 'init', note: 'A dummy node before the head means removing the first real node needs no special case. Both pointers start on it.', panels: view(), vars: { n } });
+    const view = (marks: Record<number, Mark> = {}) => [listP(items, marks, [{ name: 'follower', index: slow }, { name: 'scout', index: fast }], `Remove node number ${n} from the end (without knowing the length)`), itemsP('Gap between scout and follower', [fast - slow], 'set')];
+    rec.frame({ line: 'init', note: 'We cannot count from the end, so two walkers do it for us. Both start on a blank spot before the list, so even removing the first item is handled the same way.', panels: view(), vars: { n } });
     for (let k = 0; k < n; k++) {
       fast++;
-      rec.frame({ line: 'lead', note: `Give fast a head start: step ${k + 1} of ${n}. The gap between fast and slow is ${fast - slow}.`, panels: view({ [fast]: 'compare' }), vars: { gap: fast - slow } });
+      rec.frame({ line: 'lead', note: `The scout walks ahead alone: step ${k + 1} of ${n}. The gap to the follower is now ${fast - slow}.`, panels: view({ [fast]: 'compare' }), vars: { gap: fast - slow } });
     }
     while (fast < items.length - 1) {
       fast++; slow++;
       rec.compare();
-      rec.frame({ line: 'walk', note: `Move both one step. The gap stays ${n}. Fast is on ${fast === items.length - 1 ? 'the last node, so stop' : `index ${fast}`}.`, panels: view({ [fast]: 'compare', [slow]: 'active' }), vars: { gap: fast - slow } });
+      rec.frame({ line: 'walk', note: `Both walk one step, so the gap stays ${n}. ${fast === items.length - 1 ? 'The scout is on the last node, so stop.' : 'The scout has not reached the end yet.'}`, panels: view({ [fast]: 'compare', [slow]: 'active' }), vars: { gap: fast - slow } });
     }
     const target = slow + 1;
     const out = a.filter((_, i) => i !== target - 1);
     rec.write();
-    rec.frame({ line: 'cut', note: `Fast is on the last node, so slow is just before the target. Set slow.next to skip over ${items[target]}.`, panels: view({ [target]: 'swap', [slow]: 'active' }), vars: { removed: items[target] } });
-    rec.frame({ line: 'done', note: 'The target is unlinked. Return dummy.next.', panels: [listP(out, {}, [], 'Result')], vars: {} });
+    rec.frame({ line: 'cut', note: `The scout is at the end, so the follower is ${n} places behind it: just before the one to remove. Link it past ${items[target]} and that item drops out.`, panels: view({ [target]: 'swap', [slow]: 'active' }), vars: { removed: items[target] } });
+    rec.frame({ line: 'done', note: `Takeaway: ${items[target]} is gone after a single walk of ${a.length} steps. The gap of ${n} did all the counting from the end for us.`, panels: [listP(out, {}, [], 'Result')], vars: {} });
     return out;
   },
   reference({ a, n }) { const c = [...a]; c.splice(a.length - n, 1); return c; },

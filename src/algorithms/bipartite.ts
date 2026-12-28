@@ -7,6 +7,7 @@ const adjOf = (n: number, es: Pair[]) => { const adj: Record<string, string[]> =
 
 export const bipartite: AlgoDef<In> = {
   id: 'graph-bipartite',
+  layout: 'columns',
   title: 'Bipartite Check (2-colouring)',
   summary: 'Colour nodes with two colours so every edge joins different colours. BFS and give each neighbour the opposite colour; a clash means an odd cycle.',
   intuition: 'If a graph can be split into two teams with every edge crossing between teams, then colours must alternate along every path. Colour the start, give each neighbour the opposite colour, and if you ever find an edge whose ends share a colour, the alternation is impossible.',
@@ -30,9 +31,9 @@ export const bipartite: AlgoDef<In> = {
     { key: 'done', text: '} } } return true;' },
   ],
   presets: [
-    { label: 'Even cycle (bipartite)', input: { n: 6, edges: [['A', 'B'], ['B', 'D'], ['D', 'F'], ['F', 'E'], ['E', 'C'], ['C', 'A']] } },
-    { label: 'Triangle (odd cycle)', input: { n: 4, edges: [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D']] } },
-    { label: 'Two components', input: { n: 5, edges: [['A', 'B'], ['C', 'D'], ['D', 'E']] } },
+    { label: 'What if the ring has an even number of people?', input: { n: 6, edges: [['A', 'B'], ['B', 'D'], ['D', 'F'], ['F', 'E'], ['E', 'C'], ['C', 'A']] } },
+    { label: 'What if three people all know each other?', input: { n: 4, edges: [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D']] } },
+    { label: 'What if the group is split into two separate crowds?', input: { n: 5, edges: [['A', 'B'], ['C', 'D'], ['D', 'E']] } },
   ],
   random: (rng) => { const n = rint(rng, 2, 8); return { n, edges: randEdges(rng, n, { extra: rint(rng, 0, 3), connected: rng() < 0.6 }).map(([a, b]) => [a, b] as Pair) }; },
   format: (i) => i.edges.map(([a, b]) => `${a}-${b}`).join(' ') || '(no edges)',
@@ -44,7 +45,7 @@ export const bipartite: AlgoDef<In> = {
       const nm: Record<string, Mark> = {}; const labels: Record<string, string> = {};
       for (const [v, c] of Object.entries(color)) { nm[v] = c === 0 ? 'found' : 'swap'; labels[v] = c === 0 ? 'red' : 'blue'; }
       if (cur) nm[cur] = 'active'; for (const b of bad) nm[b] = 'compare';
-      return [graphPanel(nodes, edges, nm, em, labels), { kind: 'items' as const, title: 'Queue', variant: 'queue' as const, items: [...queue] }];
+      return [graphPanel(nodes, edges, nm, em, labels), { kind: 'items' as const, title: 'Waiting to be checked (front is next)', variant: 'queue' as const, items: [...queue] }];
     };
     for (const s of ids) {
       if (s in color) continue;
@@ -57,11 +58,11 @@ export const bipartite: AlgoDef<In> = {
           rec.compare(); const em: Record<string, Mark> = { [`${u}-${v}`]: 'active' };
           if (!(v in color)) { color[v] = 1 - color[u]; queue.push(v); rec.write(); rec.frame({ line: 'paint', note: `${v} has no colour yet, so it gets the opposite one (${color[v] === 0 ? 'red' : 'blue'}).`, panels: view(u, em), vars: { u, v } }); }
           else if (color[v] !== color[u]) rec.frame({ line: 'ok', note: `${v} already has the opposite colour, so this link is fine.`, panels: view(u, em), vars: { u, v } });
-          else { rec.frame({ line: 'clash', note: `${u} and ${v} are linked but both ${color[u] === 0 ? 'red' : 'blue'}. The colours cannot alternate here, which means there is a loop with an odd number of links. Two colours are not enough.`, panels: view(u, em, [u, v]), vars: { u, v } }); return false; }
+          else { rec.frame({ line: 'clash', note: `${u} and ${v} are linked but both ${color[u] === 0 ? 'red' : 'blue'}. The colours cannot alternate here, which means there is a loop with an odd number of links. Two colours are not enough, however you try. Takeaway: a ring with an odd number of links can never alternate.`, panels: view(u, em, [u, v]), vars: { u, v } }); return false; }
         }
       }
     }
-    rec.frame({ line: 'done', note: 'Every link joins a red node to a blue one, so two colours are enough: the graph is bipartite.', panels: view(null), vars: {} });
+    rec.frame({ line: 'done', note: `Takeaway: all ${input.edges.length} links join a red node to a blue one, so the ${input.n} nodes split cleanly into two teams (${Object.values(color).filter((c) => c === 0).length} red, ${Object.values(color).filter((c) => c === 1).length} blue).`, panels: view(null), vars: {} });
     return true;
   },
   reference(input) {

@@ -18,6 +18,7 @@ const toShape = (head: RN | null): { vals: number[]; rnd: number[] } => {
 
 export const copyRandom: AlgoDef<CopyIn> = {
   id: 'll-copy-random',
+  layout: 'columns',
   title: 'Copy List with Random Pointer',
   summary: 'Weave a copy of each node right after its original, set each copy random pointer to the original random target next node, then split the two lists apart: O(1) extra space.',
   intuition: 'The hard part is mapping an original node to its copy. A hash map does it with O(n) space. Instead, put each copy directly after its original: now orig.next IS its copy, so the copy of any random target is simply target.next, with no lookup table. Finally unweave the two lists.',
@@ -38,10 +39,9 @@ export const copyRandom: AlgoDef<CopyIn> = {
     { key: 'done', text: 'return head.next;   // head of the copy' },
   ],
   presets: [
-    { label: 'Mixed random pointers', input: { vals: [7, 13, 11, 10, 1], rnd: [-1, 0, 4, 2, 0] } },
-    { label: 'Random to itself', input: { vals: [1, 2], rnd: [0, 0] } },
-    { label: 'All null', input: { vals: [3, 4, 5], rnd: [-1, -1, -1] } },
-    { label: 'Empty', input: { vals: [], rnd: [] } },
+    { label: 'What if the extra links point all over the place?', input: { vals: [7, 13, 11, 10, 1], rnd: [-1, 0, 4, 2, 0] } },
+    { label: 'What if a node links to itself?', input: { vals: [1, 2], rnd: [0, 0] } },
+    { label: 'What if there are no extra links?', input: { vals: [3, 4, 5], rnd: [-1, -1, -1] } },
   ],
   random: (rng) => { const vals = randArr(rng, 0, 5, 1, 9); return { vals, rnd: vals.map(() => randInt(rng, -1, vals.length - 1)) }; },
   format: (i) => `${fmt(i.vals)} | ${fmt(i.rnd)}`,
@@ -52,17 +52,17 @@ export const copyRandom: AlgoDef<CopyIn> = {
     const view = (h: RN | null, marks: Record<number, Mark> = {}, ptrs: { name: string; index: number }[] = []) => {
       const c = chain(h);
       return [
-        listP(c.map(lab), marks, ptrs, 'Main chain (next pointers); a quote mark means a copy'),
-        itemsP('Random pointers', c.map((n) => `${lab(n)} -> ${n.random ? lab(n.random) : 'null'}`)),
+        listP(c.map(lab), marks, ptrs, 'The list (a quote mark means a copy)'),
+        itemsP('Extra links (each node points at some other node)', c.map((n) => `${lab(n)} -> ${n.random ? lab(n.random) : 'null'}`)),
       ];
     };
-    rec.frame({ line: 'weave', note: head ? 'Plan: put each copy right after its original, so a node and its copy are always neighbours.' : 'The list is empty, so there is nothing to copy; return null.', panels: view(head), vars: { n: vals.length } });
-    if (!head) { rec.frame({ line: 'done', note: 'Empty input gives an empty copy.', panels: view(null), vars: { intact: true } }); return { vals: [], rnd: [], intact: true }; }
+    rec.frame({ line: 'weave', note: head ? 'The hard part is that an extra link must point at the COPY of its target. The trick: put each copy right next to its original, so the copy of any node is always the one just after it.' : 'The list is empty, so there is nothing to copy; return null.', panels: view(head), vars: { n: vals.length } });
+    if (!head) { rec.frame({ line: 'done', note: 'Takeaway: an empty list copies to an empty list.', panels: view(null), vars: { intact: true } }); return { vals: [], rnd: [], intact: true }; }
     let step = 0;
     for (let o: RN | null = head; o; o = o.next!.next) {
       o.next = { v: o.v, next: o.next, random: null, copy: true };
       rec.write();
-      rec.frame({ line: 'weave', note: `Insert a copy of ${o.v} directly after it. Only next pointers change, so the originals' random pointers are still intact.`, panels: view(head, { [step * 2 + 1]: 'found' }, [{ name: 'o', index: step * 2 }]), vars: { o: o.v } });
+      rec.frame({ line: 'weave', note: `Slip a copy of ${o.v} in right after it. The original extra links are untouched.`, panels: view(head, { [step * 2 + 1]: 'found' }, [{ name: 'original', index: step * 2 }]), vars: { o: o.v } });
       step++;
     }
     step = 0;
@@ -70,7 +70,7 @@ export const copyRandom: AlgoDef<CopyIn> = {
       const c = o.next!;
       c.random = o.random ? o.random.next : null;
       rec.write();
-      rec.frame({ line: 'random', note: o.random ? `${o.v} points at ${o.random.v}, so its copy must point at the copy of ${o.random.v}, which is simply ${o.random.v}.next = ${lab(c.random!)}.` : `${o.v} has a null random pointer, so its copy gets null too.`, panels: view(head, { [step * 2 + 1]: 'found' }, [{ name: 'o', index: step * 2 }]), vars: { o: o.v } });
+      rec.frame({ line: 'random', note: o.random ? `${o.v} points at ${o.random.v}, so its copy must point at the copy of ${o.random.v}, which is just the node sitting next to it: ${lab(c.random!)}. No lookup table is needed.` : `${o.v} has a null random pointer, so its copy gets null too.`, panels: view(head, { [step * 2 + 1]: 'found' }, [{ name: 'o', index: step * 2 }]), vars: { o: o.v } });
       step++;
     }
     const copyHead = head.next;
@@ -79,12 +79,12 @@ export const copyRandom: AlgoDef<CopyIn> = {
       o.next = c.next;
       c.next = c.next ? c.next.next : null;
       rec.write();
-      rec.frame({ line: 'split', note: `Unweave: ${o.v} links to the next original and ${lab(c)} to the next copy. Both lists end up intact and separate.`, panels: [...view(head), ...view(copyHead).slice(0, 1).map((p) => ({ ...p, title: 'Copy list so far' }))], vars: { o: o.v } });
+      rec.frame({ line: 'split', note: `Pull the two lists apart: ${o.v} goes back to linking the next original, and ${lab(c)} links the next copy.`, panels: [...view(head), ...view(copyHead).slice(0, 1).map((p) => ({ ...p, title: 'The copy so far' }))], vars: { o: o.v } });
     }
     const cs = toShape(copyHead);
     const orig = toShape(head);
     const intact = JSON.stringify(orig) === JSON.stringify({ vals, rnd }) && chain(copyHead).every((n) => n.copy) && chain(head).every((n) => !n.copy);
-    rec.frame({ line: 'done', note: 'The copy has the same values and the same random structure but shares no node with the original, and the original is restored.', panels: view(copyHead), vars: { intact } });
+    rec.frame({ line: 'done', note: `Takeaway: ${vals.length} new nodes with the same values and the same extra links, sharing nothing with the original, which is back as it was. No lookup table was used.`, panels: view(copyHead), vars: { intact } });
     return { ...cs, intact };
   },
   reference({ vals, rnd }) { return { vals: [...vals], rnd: [...rnd], intact: true }; },
@@ -94,6 +94,7 @@ export const copyRandom: AlgoDef<CopyIn> = {
 interface KN { v: number; next: KN | null }
 export const reverseKGroup: AlgoDef<{ a: number[]; k: number }> = {
   id: 'll-reverse-k-group',
+  layout: 'columns',
   title: 'Reverse Nodes in k-Group',
   summary: 'Reverse the list k nodes at a time. If fewer than k nodes remain at the end, leave them exactly as they are.',
   intuition: 'Treat each group as its own tiny reversal problem: first check that k nodes are available, reverse exactly k pointers, then stitch the reversed group between the tail of the previous group and the start of the next one. The old first node of the group becomes its tail, so it is the natural connection point for the next group.',
@@ -115,10 +116,9 @@ export const reverseKGroup: AlgoDef<{ a: number[]; k: number }> = {
     { key: 'done', text: 'return dummy.next;' },
   ],
   presets: [
-    { label: '1..5, k = 2', input: { a: [1, 2, 3, 4, 5], k: 2 } },
-    { label: '1..6, k = 3', input: { a: [1, 2, 3, 4, 5, 6], k: 3 } },
-    { label: 'k = 1 (no change)', input: { a: [1, 2, 3], k: 1 } },
-    { label: 'k bigger than list', input: { a: [1, 2], k: 3 } },
+    { label: 'What if the last group is too short (5 items, groups of 2)?', input: { a: [1, 2, 3, 4, 5], k: 2 } },
+    { label: 'What if the groups fit exactly (6 items, groups of 3)?', input: { a: [1, 2, 3, 4, 5, 6], k: 3 } },
+    { label: 'What if the group size is bigger than the list?', input: { a: [1, 2], k: 3 } },
   ],
   random: (rng) => ({ a: randArr(rng, 1, 8, 1, 9), k: randInt(rng, 1, 4) }),
   format: (i) => `${fmt(i.a)} | k=${i.k}`,
@@ -131,11 +131,11 @@ export const reverseKGroup: AlgoDef<{ a: number[]; k: number }> = {
     let gp = dummy;
     let g = 0;
     const view = (note: { done: number; flipped?: number[]; rest?: number[] }) => [
-      listP(note.done ? arr(dummy.next).slice(0, note.done) : [], note.done ? Object.fromEntries(Array.from({ length: note.done }, (_, i) => [i, 'done' as Mark])) : {}, [], 'Finished part'),
-      listP(note.flipped ?? [], {}, [], 'Current group, reversed so far'),
-      listP(note.rest ?? a.slice(note.done), {}, [], 'Not yet processed'),
+      listP(note.done ? arr(dummy.next).slice(0, note.done) : [], note.done ? Object.fromEntries(Array.from({ length: note.done }, (_, i) => [i, 'done' as Mark])) : {}, [], 'Done and in place'),
+      listP(note.flipped ?? [], {}, [], 'Group being flipped'),
+      listP(note.rest ?? a.slice(note.done), {}, [], 'Still waiting'),
     ];
-    rec.frame({ line: 'check', note: `Group size k = ${k}. A dummy node in front of the head means the first group is not a special case.`, panels: view({ done: 0 }), vars: { k, n: a.length } });
+    rec.frame({ line: 'check', note: `We flip the list ${k} items at a time, left to right. Anything left over at the end that is shorter than ${k} stays as it is.`, panels: view({ done: 0 }), vars: { k, n: a.length } });
     let done = 0;
     for (;;) {
       let end: KN | null = gp;
@@ -143,11 +143,11 @@ export const reverseKGroup: AlgoDef<{ a: number[]; k: number }> = {
       for (let i = 0; i < k; i++) { end = end!.next; if (!end) break; cnt++; }
       rec.compare(k);
       if (!end) {
-        rec.frame({ line: 'leave', note: `Only ${cnt} node${cnt === 1 ? '' : 's'} remain, fewer than k = ${k}, so they stay in their original order.`, panels: view({ done }), vars: { remaining: cnt, k } });
+        rec.frame({ line: 'leave', note: `Only ${cnt} item${cnt === 1 ? '' : 's'} left, fewer than ${k}, so they keep their order.`, panels: view({ done }), vars: { remaining: cnt, k } });
         break;
       }
       g++;
-      rec.frame({ line: 'check', note: `Group ${g}: found k = ${k} nodes ahead, so this group can be reversed.`, panels: view({ done }), vars: { group: g } });
+      rec.frame({ line: 'check', note: `Group ${g}: there are ${k} items ahead, so this group can be flipped.`, panels: view({ done }), vars: { group: g } });
       const oldHead = gp.next!;
       let prev: KN | null = end.next;
       let cur: KN | null = oldHead;
@@ -159,16 +159,16 @@ export const reverseKGroup: AlgoDef<{ a: number[]; k: number }> = {
         cur = nx;
         flipped.unshift(prev!.v);
         rec.write();
-        rec.frame({ line: 'flip', note: `Flip ${prev!.v} to point at the node before it (initially the first node after the group, so the group stays attached to the rest).`, panels: view({ done, flipped, rest: a.slice(done + flipped.length) }), vars: { i, prev: prev!.v } });
+        rec.frame({ line: 'flip', note: `Turn ${prev!.v} around so it points backwards. The group stays attached to the rest of the list at its end.`, panels: view({ done, flipped, rest: a.slice(done + flipped.length) }), vars: { i, prev: prev!.v } });
       }
       gp.next = prev;
       gp = oldHead;
       done += k;
       rec.write();
-      rec.frame({ line: 'link', note: `Link the previous tail to the new group head (${prev!.v}). The old head ${oldHead.v} is now this group's tail and becomes the connection point for the next group.`, panels: view({ done }), vars: { group: g } });
+      rec.frame({ line: 'link', note: `Connect what came before to the new front of this group, ${prev!.v}. The old front, ${oldHead.v}, is now the group's last item and the join point for the next group.`, panels: view({ done }), vars: { group: g } });
     }
     const out = arr(dummy.next);
-    rec.frame({ line: 'done', note: 'All full groups are reversed; the tail group (if any) is untouched.', panels: [itemsP('Result', out, 'queue')], vars: { groups: g } });
+    rec.frame({ line: 'done', note: `Takeaway: ${g} group${g === 1 ? '' : 's'} of ${k} flipped${a.length % k ? `, and the last ${a.length % k} item${a.length % k === 1 ? '' : 's'} left alone` : ''}. Every item was visited a constant number of times.`, panels: [itemsP('Result', out, 'queue')], vars: { groups: g } });
     return out;
   },
   reference({ a, k }) {

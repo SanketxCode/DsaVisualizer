@@ -8,6 +8,7 @@ const dsuFind = (p: Record<string, string>, x: string): string => (p[x] === x ? 
 
 export const kruskal: AlgoDef<In> = {
   id: 'graph-kruskal',
+  layout: 'columns',
   title: "Kruskal's Minimum Spanning Tree",
   summary: 'Sort edges by weight and add each one unless it would create a cycle (checked with union-find).',
   intuition: 'The cheapest edge that does not close a cycle is always safe to keep (cut property). Going through edges cheapest first and skipping any that join two nodes already connected builds a minimum spanning tree.',
@@ -30,9 +31,8 @@ export const kruskal: AlgoDef<In> = {
     { key: 'done', text: '}  return total;' },
   ],
   presets: [
-    { label: 'Classic 5-node MST', input: { n: 5, edges: [['A', 'B', 4], ['A', 'C', 1], ['B', 'C', 2], ['B', 'D', 5], ['C', 'D', 8], ['D', 'E', 3], ['C', 'E', 9]] } },
-    { label: 'Disconnected (forest)', input: { n: 5, edges: [['A', 'B', 3], ['B', 'C', 1], ['A', 'C', 2], ['D', 'E', 4]] } },
-    { label: 'Single node', input: { n: 1, edges: [] } },
+    { label: 'What if every road has a different price?', input: { n: 5, edges: [['A', 'B', 4], ['A', 'C', 1], ['B', 'C', 2], ['B', 'D', 5], ['C', 'D', 8], ['D', 'E', 3], ['C', 'E', 9]] } },
+    { label: 'What if some towns cannot be linked at all?', input: { n: 5, edges: [['A', 'B', 3], ['B', 'C', 1], ['A', 'C', 2], ['D', 'E', 4]] } },
   ],
   random: (rng) => { const n = rint(rng, 2, 7); return { n, edges: randEdges(rng, n, { extra: 4, connected: rng() < 0.7 }) }; },
   format: (i) => fmtEdges(i.edges) || '(no edges)',
@@ -44,8 +44,8 @@ export const kruskal: AlgoDef<In> = {
     const em: Record<string, Mark> = {}; let total = 0, used = 0, idx = -1;
     const view = () => [
       graphPanel(nodes, edges, {}, em, {}),
-      { kind: 'items' as const, title: 'Edges sorted by weight', variant: 'queue' as const, items: sorted.map(([a, b, w]) => `${a}${b}:${w}`), marks: idx >= 0 ? { [idx]: 'active' as Mark } : {} },
-      { kind: 'array' as const, title: `set representative for ${ids.join(' ')}`, items: ids.map((v) => dsuFind(p, v)) },
+      { kind: 'items' as const, title: 'Roads, cheapest first', variant: 'queue' as const, items: sorted.map(([a, b, w]) => `${a}${b}:${w}`), marks: idx >= 0 ? { [idx]: 'active' as Mark } : {} },
+      { kind: 'array' as const, title: `Which group each town is in (${ids.join(' ')})`, items: ids.map((v) => dsuFind(p, v)) },
     ];
     rec.frame({ line: 'sort', note: 'Greedy idea: look at the cheapest roads first and keep each one unless it is pointless.', panels: view(), vars: { total } });
     for (const [i, [u, v, w]] of sorted.entries()) {
@@ -58,7 +58,7 @@ export const kruskal: AlgoDef<In> = {
       rec.frame({ line: 'take', note: `These ends are in different groups, so this road connects something new. Keep it. Total cost so far: ${total}.`, panels: view(), vars: { total, used } });
     }
     idx = -1;
-    rec.frame({ line: 'done', note: used === input.n - 1 ? `Everything is connected using just ${used} roads for a total cost of ${total}. Fewer roads would leave something cut off.` : `Only ${used} edges were possible (graph is disconnected): minimum spanning forest, weight ${total}.`, panels: view(), vars: { total, used } });
+    rec.frame({ line: 'done', note: used === input.n - 1 ? `Takeaway: all ${input.n} towns are connected using just ${used} of the ${input.edges.length} roads, costing ${total} instead of ${input.edges.reduce((a, e) => a + e[2], 0)} for all of them. Fewer roads would leave a town cut off.` : `Takeaway: some towns cannot be joined at all, so we linked what we could: ${used} roads costing ${total}.`, panels: view(), vars: { total, used } });
     return { total, edges: used };
   },
   reference(input) {
@@ -79,6 +79,7 @@ export const kruskal: AlgoDef<In> = {
 
 export const prim: AlgoDef<In> = {
   id: 'graph-prim',
+  layout: 'columns',
   title: "Prim's Minimum Spanning Tree",
   summary: 'Grow one tree from a start node, always adding the cheapest edge that leaves the tree (priority queue).',
   intuition: 'At any moment the cheapest edge crossing from the tree to the outside is safe (cut property). Repeatedly taking it grows the tree into a minimum spanning tree, like Dijkstra but comparing single edge weights instead of path totals.',
@@ -101,9 +102,8 @@ export const prim: AlgoDef<In> = {
     { key: 'done', text: '}  return total;' },
   ],
   presets: [
-    { label: 'Classic 5-node MST', input: { n: 5, edges: [['A', 'B', 4], ['A', 'C', 1], ['B', 'C', 2], ['B', 'D', 5], ['C', 'D', 8], ['D', 'E', 3], ['C', 'E', 9]] } },
-    { label: 'Disconnected from A', input: { n: 5, edges: [['A', 'B', 3], ['B', 'C', 1], ['A', 'C', 2], ['D', 'E', 4]] } },
-    { label: 'Single node', input: { n: 1, edges: [] } },
+    { label: 'What if every road has a different price?', input: { n: 5, edges: [['A', 'B', 4], ['A', 'C', 1], ['B', 'C', 2], ['B', 'D', 5], ['C', 'D', 8], ['D', 'E', 3], ['C', 'E', 9]] } },
+    { label: 'What if a few towns are cut off from A?', input: { n: 5, edges: [['A', 'B', 3], ['B', 'C', 1], ['A', 'C', 2], ['D', 'E', 4]] } },
   ],
   random: (rng) => { const n = rint(rng, 2, 7); return { n, edges: randEdges(rng, n, { extra: 4, connected: rng() < 0.7 }) }; },
   format: (i) => `from A; ${fmtEdges(i.edges) || '(no edges)'}`,
@@ -114,7 +114,7 @@ export const prim: AlgoDef<In> = {
     const addEdges = (v: string) => { for (const [a, b, w] of input.edges) { if (a === v && !inTree.has(b)) heap.push({ w, u: a, v: b }); else if (b === v && !inTree.has(a)) heap.push({ w, u: b, v: a }); } };
     const view = () => {
       const nm: Record<string, Mark> = {}; for (const v of inTree) nm[v] = 'done';
-      return [graphPanel(nodes, edges, nm, em, {}), { kind: 'items' as const, title: 'Candidate edges (cheapest first)', variant: 'queue' as const, items: heap.map((h) => `${h.u}${h.v}:${h.w}`) }];
+      return [graphPanel(nodes, edges, nm, em, {}), { kind: 'items' as const, title: 'Roads leading out of the tree, cheapest first', variant: 'queue' as const, items: heap.map((h) => `${h.u}${h.v}:${h.w}`) }];
     };
     addEdges('A');
     rec.frame({ line: 'init', note: 'Grow one tree outward from A. Each time, we take the cheapest road that leads to somewhere new.', panels: view(), vars: { total } });
@@ -127,7 +127,7 @@ export const prim: AlgoDef<In> = {
       addEdges(v);
       rec.frame({ line: 'push', note: `The new node ${v} offers new roads outward, so they become options.`, panels: view(), vars: { total } });
     }
-    rec.frame({ line: 'done', note: `Heap empty. The tree reached ${inTree.size} node(s) with total weight ${total}.`, panels: view(), vars: { total } });
+    rec.frame({ line: 'done', note: `Takeaway: the tree reached ${inTree.size} of ${input.n} town${input.n === 1 ? '' : 's'} for a total cost of ${total}, while the whole road list costs ${input.edges.reduce((a, e) => a + e[2], 0)}. It simply kept taking the cheapest way to somewhere new.`, panels: view(), vars: { total } });
     return { total, covered: inTree.size };
   },
   reference(input) {
