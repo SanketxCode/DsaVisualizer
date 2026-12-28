@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { algoById } from '../algorithms/registry';
 import { mulberry32, runTrace } from '../engine/record';
 import { PanelView } from '../panels/Panels';
@@ -27,6 +27,11 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
   const p = usePlayer(trace.frames.length, trace);
   const frame = trace.frames[p.index];
   const key = JSON.stringify(input);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [minH, setMinH] = useState(0);
+  useEffect(() => setMinH(0), [trace]);
+  // Keep the stage at the tallest height seen for this input, so the page does not jump while stepping.
+  useLayoutEffect(() => { const h = stageRef.current?.offsetHeight ?? 0; if (h > minH) setMinH(h); });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -95,7 +100,7 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
               <p className="text-[11px] font-medium uppercase tracking-wider text-cyan-300">Step {p.index + 1}</p>
               <p className="mt-0.5 min-h-12 text-lg leading-snug text-white sm:text-xl">{frame.note}</p>
             </div>
-            <div className={algo.layout === 'columns' ? 'grid items-start gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'flex min-h-56 flex-col justify-center gap-8'}>
+            <div ref={stageRef} style={{ minHeight: minH || undefined }} className={algo.layout === 'columns' ? 'grid items-start gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'flex min-h-56 flex-col justify-center gap-8'}>
               {frame.panels.map((pn, i) => <PanelView key={i} panel={pn} />)}
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
