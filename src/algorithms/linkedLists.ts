@@ -1,0 +1,323 @@
+import type { AlgoDef, Mark } from '../engine/types';
+import { randInt } from '../engine/record';
+import { fmt, itemsP, listP, parseNums, randArr, sortedArr } from './viz';
+
+// ---------- Reverse a list ----------
+export const reverseList: AlgoDef<{ a: number[] }> = {
+  id: 'll-reverse',
+  title: 'Reverse a Linked List',
+  summary: 'Walk the list once, pointing each node back at the node before it, using three pointers: prev, cur and next.',
+  intuition: 'Reversal is just flipping every arrow. The only danger is losing the rest of the list the moment you flip an arrow, so save cur.next before you overwrite it.',
+  invariant: 'prev is the head of the already-reversed part, cur is the head of the part not yet visited, and the two parts together hold every node.',
+  traps: [
+    'Save next = cur.next before setting cur.next = prev, or the tail of the list is lost.',
+    'Return prev (not cur) at the end, because cur is null by then.',
+    'Handle the empty list and a one-node list; the loop simply does not run, and prev is null for the empty list.',
+    'The original head becomes the tail and must end up pointing to null; starting prev as null does that.',
+  ],
+  variations: ['Recursive version uses O(n) stack.', 'Reverse a sub-range [left, right] (Reverse Linked List II).', 'Reverse in groups of k.'],
+  problems: [{ n: 206, title: 'Reverse Linked List' }, { n: 92, title: 'Reverse Linked List II' }, { n: 25, title: 'Reverse Nodes in k-Group' }],
+  complexity: { time: 'O(n)', space: 'O(1)', why: 'One visit per node and only three pointers of extra state.' },
+  code: [
+    { key: 'init', text: 'let prev = null, cur = head;' },
+    { key: 'save', text: 'while (cur) { const next = cur.next;   // keep the rest' },
+    { key: 'flip', text: '  cur.next = prev;                       // flip the arrow' },
+    { key: 'advance', text: '  prev = cur; cur = next; }' },
+    { key: 'done', text: 'return prev;' },
+  ],
+  presets: [
+    { label: 'Five nodes', input: { a: [1, 2, 3, 4, 5] } },
+    { label: 'Two nodes', input: { a: [1, 2] } },
+    { label: 'One node', input: { a: [7] } },
+    { label: 'Empty list', input: { a: [] } },
+  ],
+  random: (rng) => ({ a: randArr(rng, 0, 8, 1, 9) }),
+  format: (i) => fmt(i.a),
+  parse: (t) => { const a = parseNums(t, 0, 8, 0, 99); return a ? { a } : null; },
+  run({ a }, rec) {
+    let k = 0; // nodes already reversed
+    const view = (nextShown: boolean, marks: { rev?: Record<number, Mark>; rest?: Record<number, Mark> } = {}) => {
+      const rev = a.slice(0, k).reverse();
+      const rest = a.slice(k);
+      return [
+        listP(rev, marks.rev ?? {}, rev.length ? [{ name: 'prev', index: 0 }] : [], 'Reversed part (arrows now point back)'),
+        listP(rest, marks.rest ?? {}, rest.length ? [{ name: 'cur', index: 0 }, ...(nextShown && rest.length > 1 ? [{ name: 'next', index: 1 }] : [])] : [], 'Not yet visited'),
+      ];
+    };
+    rec.frame({ line: 'init', note: a.length ? 'prev starts as null (nothing reversed yet) and cur points at the head.' : 'The list is empty: there is nothing to reverse, and prev (null) is the answer.', panels: view(false), vars: { prev: 'null', cur: a.length ? a[0] : 'null' } });
+    while (k < a.length) {
+      rec.frame({ line: 'save', note: `Remember next = ${a[k + 1] ?? 'null'} before touching cur's arrow, otherwise the rest of the list would be lost.`, panels: view(true, { rest: { 0: 'active' } }), vars: { cur: a[k], next: a[k + 1] ?? 'null' } });
+      rec.write();
+      rec.frame({ line: 'flip', note: `Point ${a[k]} back at ${k === 0 ? 'null' : a[k - 1]}: it joins the front of the reversed part.`, panels: view(true, { rest: { 0: 'swap' } }), vars: { cur: a[k], prev: k === 0 ? 'null' : a[k - 1] } });
+      k++;
+      rec.frame({ line: 'advance', note: `Move prev to ${a[k - 1]} and cur to ${a[k] ?? 'null'}.`, panels: view(false, { rev: { 0: 'done' } }), vars: { prev: a[k - 1], cur: a[k] ?? 'null' } });
+    }
+    rec.frame({ line: 'done', note: 'cur is null, so every arrow is flipped. prev is the new head.', panels: view(false, { rev: Object.fromEntries(a.map((_, i) => [i, 'done'])) }), vars: { head: a.length ? a[a.length - 1] : 'null' } });
+    return [...a].reverse();
+  },
+  reference({ a }) { const out: number[] = []; for (let i = a.length - 1; i >= 0; i--) out.push(a[i]); return out; },
+};
+
+// ---------- Floyd cycle ----------
+interface CycIn { vals: number[]; pos: number }
+export const floydCycle: AlgoDef<CycIn> = {
+  id: 'll-cycle-floyd',
+  title: "Cycle Detection (Floyd's Tortoise and Hare)",
+  summary: 'Move one pointer one step and another two steps: if the list has a cycle they must meet inside it, and restarting one from the head finds the cycle entrance.',
+  intuition: 'Inside a loop, the fast pointer closes the gap to the slow pointer by exactly one node each step, so it cannot jump over it. Once they meet, the distance from the head to the entrance equals the distance from the meeting point onward to the entrance, so two pointers moving one step at a time meet there.',
+  invariant: 'While both pointers are in the cycle, the gap from fast back to slow shrinks by one each step. Phase 2: head and meeting point are the same number of steps from the entrance.',
+  traps: [
+    'Check fast and fast.next for null before stepping twice, or you crash on lists without a cycle.',
+    'Compare nodes, not values: different nodes may hold equal values.',
+    'The meeting point is generally not the entrance; you need the second phase to find it.',
+    'A hash set also works in O(n) space; mention it and then the O(1) approach.',
+  ],
+  variations: ['Find the cycle length: keep one pointer fixed and count steps until it returns.', 'Find the duplicate number (Floyd on array indices).', 'Happy number detection.'],
+  problems: [{ n: 141, title: 'Linked List Cycle' }, { n: 142, title: 'Linked List Cycle II' }, { n: 287, title: 'Find the Duplicate Number' }],
+  complexity: { time: 'O(n)', space: 'O(1)', why: 'Slow enters the cycle within n steps and fast catches it in at most one more lap.' },
+  code: [
+    { key: 'init', text: 'let slow = head, fast = head;' },
+    { key: 'step', text: 'while (fast && fast.next) { slow = slow.next; fast = fast.next.next;' },
+    { key: 'meet', text: '  if (slow === fast) break; }   // inside the cycle' },
+    { key: 'none', text: 'if (!fast || !fast.next) return null;   // reached the end: no cycle' },
+    { key: 'restart', text: 'slow = head; while (slow !== fast) { slow = slow.next; fast = fast.next; }' },
+    { key: 'done', text: 'return slow;   // cycle entrance' },
+  ],
+  presets: [
+    { label: 'Cycle back to index 1', input: { vals: [3, 2, 0, -4], pos: 1 } },
+    { label: 'No cycle', input: { vals: [1, 2, 3, 4], pos: -1 } },
+    { label: 'Whole list loops', input: { vals: [1, 2, 3], pos: 0 } },
+    { label: 'Single node loops to itself', input: { vals: [5], pos: 0 } },
+  ],
+  random: (rng) => { const vals = randArr(rng, 1, 8, 0, 9); return { vals, pos: randInt(rng, -1, vals.length - 1) }; },
+  format: (i) => `${fmt(i.vals)} | ${i.pos}`,
+  run({ vals, pos }, rec) {
+    const n = vals.length;
+    const nx = (i: number) => (i < 0 ? -1 : i + 1 < n ? i + 1 : pos);
+    const view = (s: number, f: number, marks: Record<number, Mark> = {}) => [listP(vals, marks, [...(s >= 0 ? [{ name: 'slow', index: s }] : []), ...(f >= 0 ? [{ name: 'fast', index: f }] : [])], pos >= 0 ? `Tail links back to index ${pos}` : 'Tail links to null', pos >= 0 ? pos : undefined)];
+    let slow = 0, fast = 0;
+    rec.frame({ line: 'init', note: 'Both pointers start at the head.', panels: view(0, 0), vars: { slow: 0, fast: 0 } });
+    let met = false;
+    while (fast >= 0 && nx(fast) >= 0) {
+      slow = nx(slow); fast = nx(nx(fast));
+      rec.compare();
+      rec.frame({ line: 'step', note: `Slow moves 1 step, fast moves 2. Slow is at index ${slow}, fast at ${fast < 0 ? 'null' : fast}.`, panels: view(slow, fast), vars: { slow, fast } });
+      if (fast >= 0 && slow === fast) {
+        met = true;
+        rec.frame({ line: 'meet', note: `They are on the same node (index ${slow}). Fast can only catch slow inside a loop, so a cycle exists.`, panels: view(slow, fast, { [slow]: 'found' }), vars: { slow, fast } });
+        break;
+      }
+    }
+    if (!met) {
+      rec.frame({ line: 'none', note: 'Fast reached the end of the list. A list that ends cannot have a cycle.', panels: view(slow, -1), vars: { slow } });
+      return -1;
+    }
+    slow = 0;
+    rec.frame({ line: 'restart', note: `Put slow back at the head and move both pointers one step at a time. The head and the meeting point are the same distance from the entrance, so they meet there.`, panels: view(slow, fast), vars: { slow, fast } });
+    while (slow !== fast) {
+      slow = nx(slow); fast = nx(fast);
+      rec.frame({ line: 'restart', note: `Both step once: slow ${slow}, fast ${fast}.`, panels: view(slow, fast), vars: { slow, fast } });
+    }
+    rec.frame({ line: 'done', note: `They meet at index ${slow}: the node where the cycle begins.`, panels: view(slow, fast, { [slow]: 'found' }), vars: { entrance: slow } });
+    return slow;
+  },
+  reference({ vals, pos }) {
+    const n = vals.length;
+    const seen = new Set<number>();
+    let i = 0;
+    while (i >= 0) { if (seen.has(i)) return i; seen.add(i); i = i + 1 < n ? i + 1 : pos; }
+    return -1;
+  },
+};
+
+// ---------- Merge two sorted lists ----------
+export const mergeTwo: AlgoDef<{ a: number[]; b: number[] }> = {
+  id: 'll-merge-two',
+  title: 'Merge Two Sorted Lists',
+  summary: 'Repeatedly take the smaller front node of the two lists and append it to the result; when one list runs out, attach the rest of the other.',
+  intuition: 'Each list is already sorted, so the smallest unplaced value is always at the front of one of them. Comparing just two numbers per step is enough.',
+  invariant: 'The result so far holds the smallest values of both lists in sorted order, and every value still in a or b is at least as large as the last value in the result.',
+  traps: [
+    'Use a dummy head node so you do not special-case the first node.',
+    'When one list is exhausted, link the remainder in one step (tail.next = rest) instead of looping.',
+    'On equal values take from the first list: that keeps the merge stable.',
+    'Relink the existing nodes (O(1) extra space); creating new nodes costs O(n) memory.',
+  ],
+  variations: ['Merge K sorted lists with a heap.', 'Merge sort for linked lists uses this as its combine step.', 'Merge sorted arrays in place from the back.'],
+  problems: [{ n: 21, title: 'Merge Two Sorted Lists' }, { n: 23, title: 'Merge k Sorted Lists' }, { n: 148, title: 'Sort List' }],
+  complexity: { time: 'O(n + m)', space: 'O(1)', why: 'Each step places one node, and the pointers only move forward.' },
+  code: [
+    { key: 'init', text: 'const dummy = new Node(0); let tail = dummy;' },
+    { key: 'cmp', text: 'while (a && b) { if (a.val <= b.val) { tail.next = a; a = a.next; } else { tail.next = b; b = b.next; }' },
+    { key: 'link', text: '  tail = tail.next; }' },
+    { key: 'rest', text: 'tail.next = a || b;   // attach the leftover list' },
+    { key: 'done', text: 'return dummy.next;' },
+  ],
+  presets: [
+    { label: 'Interleaved', input: { a: [1, 3, 5], b: [2, 4, 6] } },
+    { label: 'One empty', input: { a: [], b: [1, 2] } },
+    { label: 'Duplicates', input: { a: [1, 2, 2], b: [2, 3] } },
+    { label: 'All of a first', input: { a: [1, 2], b: [5, 6, 7] } },
+  ],
+  random: (rng) => ({ a: sortedArr(rng, 0, 5, 1, 9), b: sortedArr(rng, 0, 5, 1, 9) }),
+  format: (i) => `${fmt(i.a)} | ${fmt(i.b)}`,
+  parse: (t) => { const [x, y = ''] = t.split('|'); const a = parseNums(x, 0, 6, 0, 99), b = parseNums(y, 0, 6, 0, 99); return a && b && [a, b].every((l) => l.every((v, i) => !i || l[i - 1] <= v)) ? { a, b } : null; },
+  run({ a, b }, rec) {
+    const out: number[] = [];
+    let i = 0, j = 0;
+    const view = (ma: Record<number, Mark> = {}, mb: Record<number, Mark> = {}) => [
+      listP(a.slice(i), ma, a.length > i ? [{ name: 'a', index: 0 }] : [], 'List a (remaining)'),
+      listP(b.slice(j), mb, b.length > j ? [{ name: 'b', index: 0 }] : [], 'List b (remaining)'),
+      listP(out, out.length ? { [out.length - 1]: 'found' } : {}, out.length ? [{ name: 'tail', index: out.length - 1 }] : [], 'Merged result'),
+    ];
+    rec.frame({ line: 'init', note: 'A dummy node stands in front of the result so the first real node is handled like every other.', panels: view(), vars: {} });
+    while (i < a.length && j < b.length) {
+      rec.compare();
+      const fromA = a[i] <= b[j];
+      rec.frame({ line: 'cmp', note: `Compare fronts: ${a[i]} vs ${b[j]}. ${fromA ? `${a[i]} is smaller or equal, so take it from a (ties go to a to stay stable).` : `${b[j]} is smaller, so take it from b.`}`, panels: view(fromA ? { 0: 'active' } : {}, fromA ? {} : { 0: 'active' }), vars: { a: a[i], b: b[j] } });
+      if (fromA) { out.push(a[i]); i++; } else { out.push(b[j]); j++; }
+      rec.write();
+      rec.frame({ line: 'link', note: `Append ${out[out.length - 1]} to the result and advance that list's pointer.`, panels: view(), vars: { size: out.length } });
+    }
+    if (i < a.length || j < b.length) {
+      const rest = i < a.length ? a.slice(i) : b.slice(j);
+      out.push(...rest); i = a.length; j = b.length;
+      rec.frame({ line: 'rest', note: `One list is empty. The other is already sorted and all its values are at least as large as the result, so attach it whole: ${rest.join(', ')}.`, panels: view(), vars: { size: out.length } });
+    }
+    rec.frame({ line: 'done', note: 'Merged list complete.', panels: view(), vars: { size: out.length } });
+    return out;
+  },
+  reference({ a, b }) { return [...a, ...b].sort((x, y) => x - y); },
+};
+
+// ---------- Remove nth from end ----------
+export const removeNth: AlgoDef<{ a: number[]; n: number }> = {
+  id: 'll-remove-nth',
+  title: 'Remove Nth Node From End',
+  summary: 'Send a fast pointer n steps ahead, then move fast and slow together; when fast reaches the last node, slow sits just before the node to delete.',
+  intuition: 'The gap between the pointers stays n. When the front pointer hits the end, the back pointer is exactly n nodes from the end, so you find the position in one pass without knowing the length.',
+  invariant: 'After the head start, fast is always exactly n nodes ahead of slow.',
+  traps: [
+    'Start both pointers at a dummy node in front of head, otherwise deleting the head itself needs a special case.',
+    'Stop when fast.next is null (fast on the last node), so slow lands one node before the target.',
+    'Advance fast exactly n steps first, not n - 1 or n + 1.',
+    'Assume n is valid unless the statement says otherwise; ask.',
+  ],
+  variations: ['Find the middle node (slow and fast at different speeds).', 'Rotate list by k.', 'Two-pass version counts the length first.'],
+  problems: [{ n: 19, title: 'Remove Nth Node From End of List' }, { n: 61, title: 'Rotate List' }, { n: 876, title: 'Middle of the Linked List' }],
+  complexity: { time: 'O(n)', space: 'O(1)', why: 'A single pass with two pointers.' },
+  code: [
+    { key: 'init', text: 'const dummy = new Node(0, head); let fast = dummy, slow = dummy;' },
+    { key: 'lead', text: 'for (let k = 0; k < n; k++) fast = fast.next;   // head start' },
+    { key: 'walk', text: 'while (fast.next) { fast = fast.next; slow = slow.next; }' },
+    { key: 'cut', text: 'slow.next = slow.next.next;   // skip the target' },
+    { key: 'done', text: 'return dummy.next;' },
+  ],
+  presets: [
+    { label: 'Remove 2nd from end', input: { a: [1, 2, 3, 4, 5], n: 2 } },
+    { label: 'Remove the head', input: { a: [1, 2, 3], n: 3 } },
+    { label: 'Remove the tail', input: { a: [1, 2, 3], n: 1 } },
+    { label: 'Single node', input: { a: [9], n: 1 } },
+  ],
+  random: (rng) => { const a = randArr(rng, 1, 8, 1, 9); return { a, n: randInt(rng, 1, a.length) }; },
+  format: (i) => `${fmt(i.a)} | ${i.n}`,
+  run({ a, n }, rec) {
+    const items = ['dummy', ...a];
+    let fast = 0, slow = 0;
+    const view = (marks: Record<number, Mark> = {}) => [listP(items, marks, [{ name: 'slow', index: slow }, { name: 'fast', index: fast }], `Remove node number ${n} from the end`)];
+    rec.frame({ line: 'init', note: 'A dummy node before the head means removing the first real node needs no special case. Both pointers start on it.', panels: view(), vars: { n } });
+    for (let k = 0; k < n; k++) {
+      fast++;
+      rec.frame({ line: 'lead', note: `Give fast a head start: step ${k + 1} of ${n}. The gap between fast and slow is ${fast - slow}.`, panels: view({ [fast]: 'compare' }), vars: { gap: fast - slow } });
+    }
+    while (fast < items.length - 1) {
+      fast++; slow++;
+      rec.compare();
+      rec.frame({ line: 'walk', note: `Move both one step. The gap stays ${n}. Fast is on ${fast === items.length - 1 ? 'the last node, so stop' : `index ${fast}`}.`, panels: view({ [fast]: 'compare', [slow]: 'active' }), vars: { gap: fast - slow } });
+    }
+    const target = slow + 1;
+    const out = a.filter((_, i) => i !== target - 1);
+    rec.write();
+    rec.frame({ line: 'cut', note: `Fast is on the last node, so slow is just before the target. Set slow.next to skip over ${items[target]}.`, panels: view({ [target]: 'swap', [slow]: 'active' }), vars: { removed: items[target] } });
+    rec.frame({ line: 'done', note: 'The target is unlinked. Return dummy.next.', panels: [listP(out, {}, [], 'Result')], vars: {} });
+    return out;
+  },
+  reference({ a, n }) { const c = [...a]; c.splice(a.length - n, 1); return c; },
+};
+
+// ---------- LRU cache ----------
+type Op = [string, number, number?];
+interface LruIn { cap: number; ops: Op[] }
+export const lruCache: AlgoDef<LruIn> = {
+  id: 'll-lru-cache',
+  title: 'LRU Cache',
+  summary: 'A hash map for O(1) lookup plus a doubly linked list ordered by recency: every get or put moves the key to the front, and when full the node at the back is evicted.',
+  intuition: 'You need two things in O(1): find an entry by key (hash map) and move or remove an entry from the middle of an ordering (doubly linked list, because you hold a pointer to the node). Neither structure alone can do both.',
+  invariant: 'The list runs from most recently used (front) to least recently used (back), has at most cap nodes, and the map contains exactly the keys in the list.',
+  traps: [
+    'A get that hits also counts as a use: it must move the node to the front.',
+    'put on an existing key updates the value and moves it to the front; it must not evict anything.',
+    'Evict before inserting (or check size > cap after) so the cache never exceeds capacity.',
+    'Use dummy head and tail nodes so insert and remove never touch null; and the map must be updated on eviction.',
+  ],
+  variations: ['LFU cache tracks use counts, with frequency buckets.', 'TTL expiry (IP heartbeat style) adds a timestamp and lazy or periodic cleanup.', 'Thread-safe version needs a lock around the pair of structures.'],
+  problems: [{ n: 146, title: 'LRU Cache' }, { n: 460, title: 'LFU Cache' }],
+  complexity: { time: 'O(1) per operation', space: 'O(capacity)', why: 'Map lookup is O(1) and moving a node in a doubly linked list is a handful of pointer updates.' },
+  code: [
+    { key: 'init', text: 'map = new Map(); list = doubly linked list with dummy head and tail;' },
+    { key: 'get', text: 'get(k): if (!map.has(k)) return -1; moveToFront(map.get(k)); return value;' },
+    { key: 'update', text: 'put(k, v) existing: node.val = v; moveToFront(node);' },
+    { key: 'insert', text: 'put(k, v) new: addToFront(new Node(k, v)); map.set(k, node);' },
+    { key: 'evict', text: 'if (size > cap) { remove tail node; map.delete(tail.key); }' },
+    { key: 'done', text: '// all operations processed' },
+  ],
+  presets: [
+    { label: 'Classic (cap 2)', input: { cap: 2, ops: [['put', 1, 1], ['put', 2, 2], ['get', 1], ['put', 3, 3], ['get', 2], ['put', 4, 4], ['get', 1], ['get', 3], ['get', 4]] } },
+    { label: 'Update existing key', input: { cap: 2, ops: [['put', 1, 1], ['put', 2, 2], ['put', 1, 10], ['put', 3, 3], ['get', 1], ['get', 2]] } },
+    { label: 'Capacity 1', input: { cap: 1, ops: [['put', 1, 1], ['put', 2, 2], ['get', 1], ['get', 2]] } },
+  ],
+  random: (rng) => ({ cap: randInt(rng, 1, 3), ops: Array.from({ length: randInt(rng, 4, 9) }, (): Op => (rng() < 0.55 ? ['put', randInt(rng, 1, 4), randInt(rng, 1, 9)] : ['get', randInt(rng, 1, 4)])) }),
+  format: (i) => `cap ${i.cap}: ${i.ops.map((o) => o.join(' ')).join(', ')}`,
+  run({ cap, ops }, rec) {
+    const list: [number, number][] = []; // front = most recent
+    const gets: number[] = [];
+    const view = (marks: Record<number, Mark> = {}) => [
+      listP(list.map(([k, v]) => `${k}:${v}`), marks, list.length ? [{ name: 'MRU', index: 0 }, ...(list.length > 1 ? [{ name: 'LRU', index: list.length - 1 }] : [])] : [], `Recency list, capacity ${cap} (key:value)`),
+      itemsP('Hash map keys', list.map(([k]) => k).sort((a, b) => a - b)),
+    ];
+    rec.frame({ line: 'init', note: `Empty cache with capacity ${cap}. The map finds a key fast; the list remembers who was used when.`, panels: view(), vars: { cap } });
+    for (const op of ops) {
+      const idx = list.findIndex(([k]) => k === op[1]);
+      if (op[0] === 'get') {
+        rec.compare();
+        if (idx < 0) { gets.push(-1); rec.frame({ line: 'get', note: `get(${op[1]}): the map has no such key, so return -1. Nothing changes.`, panels: view(), vars: { key: op[1], result: -1 } }); continue; }
+        const [e] = list.splice(idx, 1); list.unshift(e); rec.write(); gets.push(e[1]);
+        rec.frame({ line: 'get', note: `get(${op[1]}) = ${e[1]}. The key was just used, so its node moves to the front (most recent).`, panels: view({ 0: 'found' }), vars: { key: op[1], result: e[1] } });
+      } else if (idx >= 0) {
+        list.splice(idx, 1); list.unshift([op[1], op[2]!]); rec.write();
+        rec.frame({ line: 'update', note: `put(${op[1]}, ${op[2]}): key exists, so update its value and move it to the front. No eviction is needed.`, panels: view({ 0: 'active' }), vars: { key: op[1], value: op[2]! } });
+      } else {
+        list.unshift([op[1], op[2]!]); rec.write();
+        rec.frame({ line: 'insert', note: `put(${op[1]}, ${op[2]}): new key, add it at the front and record it in the map.`, panels: view({ 0: 'active' }), vars: { key: op[1], value: op[2]! } });
+        if (list.length > cap) {
+          const last = list.length - 1;
+          const gone = list[last];
+          rec.frame({ line: 'evict', note: `Over capacity (${list.length} > ${cap}). Evict the least recently used node, key ${gone[0]}, from the back, and delete it from the map.`, panels: view({ [last]: 'swap' }), vars: { evicted: gone[0] } });
+          list.pop();
+          rec.frame({ line: 'evict', note: `Key ${gone[0]} is gone.`, panels: view(), vars: { size: list.length } });
+        }
+      }
+    }
+    rec.frame({ line: 'done', note: `All operations processed. Final order, most recent first: ${list.map(([k]) => k).join(', ') || 'empty'}.`, panels: view(), vars: { size: list.length } });
+    return { gets, order: list.map(([k, v]) => `${k}:${v}`) };
+  },
+  reference({ cap, ops }) {
+    const m = new Map<number, number>();
+    const gets: number[] = [];
+    for (const [t, k, v] of ops) {
+      if (t === 'get') { if (!m.has(k)) gets.push(-1); else { const x = m.get(k)!; m.delete(k); m.set(k, x); gets.push(x); } }
+      else { m.delete(k); m.set(k, v!); if (m.size > cap) m.delete(m.keys().next().value!); }
+    }
+    return { gets, order: [...m.entries()].reverse().map(([k, v]) => `${k}:${v}`) };
+  },
+};
