@@ -32,7 +32,10 @@ export default function App() {
           </nav>
         </div>
       </header>
-      {path === 'roadmap' ? <Roadmap status={state.status} onStatus={setStatus} /> : algo ? <AlgoPage key={algo.id} id={algo.id} status={state.status[algo.id] ?? 'new'} onStatus={(s) => setStatus(algo.id, s)} /> : <Home status={state.status} last={state.last} />}
+      {path === 'roadmap' ? <Roadmap status={state.status} onStatus={setStatus} /> : algo ? <AlgoPage key={algo.id} id={algo.id} status={state.status[algo.id] ?? 'new'} onStatus={(s) => setStatus(algo.id, s)} /> : <>
+        {id && <div className="mx-auto max-w-5xl px-4 pt-4 sm:px-6" role="status"><p className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">We could not find a topic called "{id}". Pick one below or search for it.</p></div>}
+        <Home status={state.status} last={state.last} />
+      </>}
     </div>
   );
 }
