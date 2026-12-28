@@ -144,7 +144,8 @@ function layout(root: string | null, nodes: LNode[]) {
 
 function TreeSvg({ root, nodes, label }: { root: string | null; nodes: LNode[]; label: string }) {
   const { pos, by, width, depth } = layout(root, nodes);
-  const W = 15, H = 17;
+  const maxW = Math.max(9, ...nodes.map((n) => n.label.length * 2.6 + 4));
+  const W = Math.max(15, maxW + 3), H = 17; // column wide enough for the widest label, so nodes never clip or overlap
   const vw = Math.max(40, width * W + 6);
   const vh = depth * H + 6;
   const px = (id: string) => 3 + pos[id].x * W + W / 2 - 3;
