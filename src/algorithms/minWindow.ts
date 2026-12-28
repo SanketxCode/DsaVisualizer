@@ -6,6 +6,7 @@ interface In { s: string; t: string }
 export const minWindow: AlgoDef<In> = {
   id: 'arr-min-window',
   title: 'Minimum Window Substring',
+  layout: 'columns',
   summary: 'Expand right until the window covers t, then shrink from the left as far as it stays valid, recording the smallest.',
   intuition: 'The window is valid when it contains every needed letter with enough copies. Expanding makes it valid, shrinking makes it tight. A counter "formed" (how many distinct letters are fully satisfied) makes the validity check O(1).',
   invariant: 'formed equals the number of distinct letters of t whose count in the window is at least required. While formed equals the number required, the window is valid.',
@@ -29,8 +30,8 @@ export const minWindow: AlgoDef<In> = {
   ],
   presets: [
     { label: 'Classic', input: { s: 'ADOBECODEBANC', t: 'ABC' } },
-    { label: 'Needs two copies', input: { s: 'AABAC', t: 'AAB' } },
-    { label: 'Impossible', input: { s: 'AABB', t: 'ABC' } },
+    { label: 'What if a letter is needed twice?', input: { s: 'AABAC', t: 'AAB' } },
+    { label: 'What if a needed letter is missing?', input: { s: 'AABB', t: 'ABC' } },
     { label: 'Whole string', input: { s: 'ABC', t: 'ABC' } },
   ],
   random(rng) {
@@ -55,11 +56,11 @@ export const minWindow: AlgoDef<In> = {
       if (bestLen < Infinity) for (let k = bestL; k < bestL + bestLen; k++) m[k] = m[k] === 'dim' ? 'found' : (m[k] ?? 'found');
       Object.assign(m, marks);
       return [
-        { kind: 'array' as const, title: 's', items: [...s], marks: m, range: r >= l ? ([l, r] as [number, number]) : undefined, pointers: r >= 0 ? [{ name: 'l', index: Math.min(l, s.length - 1) }, { name: 'r', index: r }] : [] },
-        { kind: 'array' as const, title: 'have/need per needed letter', items: letters.map((c) => `${c}:${have[c]}/${need[c]}`) },
+        { kind: 'array' as const, title: 'The text: window outlined, best window in green', items: [...s], marks: m, range: r >= l ? ([l, r] as [number, number]) : undefined, pointers: r >= 0 ? [{ name: 'left edge', index: Math.min(l, s.length - 1) }, { name: 'right edge', index: r }] : [] },
+        { kind: 'array' as const, title: 'Checklist: letters in window / letters needed', items: letters.map((c) => `${c}:${have[c]}/${need[c]}`) },
       ];
     };
-    rec.frame({ line: 'init', note: `Need ${letters.map((c) => `${need[c]}x${c}`).join(', ')}. ${required} distinct letter(s) must be satisfied.`, panels: view(-1), vars: { required, formed } });
+    rec.frame({ line: 'init', note: `Goal: find the shortest piece of the text that contains ${letters.map((c) => `${need[c]} ${c}`).join(', ')}. The checklist on the right tracks how close the window is.`, panels: view(-1), vars: { required, formed } });
     for (let r = 0; r < s.length; r++) {
       const c = s[r];
       if (c in need) {
@@ -67,27 +68,27 @@ export const minWindow: AlgoDef<In> = {
         if (have[c] === need[c]) formed++;
       }
       rec.write();
-      rec.frame({ line: 'add', note: c in need ? `Add '${c}': have ${have[c]}/${need[c]}. ${formed === required ? 'All letters satisfied: the window is valid.' : `${formed}/${required} letters satisfied.`}` : `Add '${c}': not needed, nothing changes.`, panels: view(r, { [r]: 'active' }), vars: { l, r, formed, required } });
+      rec.frame({ line: 'add', note: c in need ? `Stretch the window to take in '${c}'. ${formed === required ? 'Every needed letter is now covered, so the window is valid and we can try to shrink it.' : `${formed} of ${required} needed letters are covered, so keep stretching.`}` : `Stretch the window to take in '${c}'. We do not need it, so the checklist is unchanged.`, panels: view(r, { [r]: 'active' }), vars: { l, r, formed, required } });
       while (formed === required) {
         rec.compare();
         if (r - l + 1 < bestLen) {
           bestLen = r - l + 1;
           bestL = l;
-          rec.frame({ line: 'rec', note: `Valid window [${l}..${r}] of length ${bestLen} is the shortest so far.`, panels: view(r), vars: { l, r, bestLen } });
+          rec.frame({ line: 'rec', note: `This window works and is only ${bestLen} long, the shortest found so far. Highlight it green.`, panels: view(r), vars: { l, r, bestLen } });
         } else {
-          rec.frame({ line: 'rec', note: `Valid window length ${r - l + 1} is not shorter than best ${bestLen}.`, panels: view(r), vars: { l, r, bestLen } });
+          rec.frame({ line: 'rec', note: `This window works but is ${r - l + 1} long, no better than the best (${bestLen}).`, panels: view(r), vars: { l, r, bestLen } });
         }
         const d = s[l];
         if (d in need) {
           if (have[d] === need[d]) formed--;
           have[d]--;
         }
-        rec.frame({ line: 'rem', note: `Shrink: remove '${d}' from the left.${d in need ? ` have ${have[d]}/${need[d]}${formed < required ? ', so the window is no longer valid.' : ', still valid.'}` : ' It was not needed, so the window stays valid.'}`, panels: view(r, { [l]: 'swap' }), vars: { l, r, formed } });
+        rec.frame({ line: 'rem', note: `Try a tighter window by dropping '${d}' from the left.${d in need ? (formed < required ? ' That letter was needed, so the window breaks. Time to stretch right again.' : ' We had a spare copy, so the window still works.') : ' It was not needed, so the window still works.'}`, panels: view(r, { [l]: 'swap' }), vars: { l, r, formed } });
         l++;
       }
     }
     const ans = bestLen === Infinity ? '' : s.slice(bestL, bestL + bestLen);
-    rec.frame({ line: 'ret', note: ans ? `Smallest window is "${ans}".` : 'No window covers t: answer is empty.', panels: view(s.length - 1), vars: { bestLen: bestLen === Infinity ? null : bestLen } });
+    rec.frame({ line: 'ret', note: ans ? `Shortest window is "${ans}": ${ans.length} letters out of ${s.length}. Each edge only moved forward, so about ${2 * s.length} steps in total, not every possible window.` : `No window covers every needed letter, so the answer is empty. Both edges swept the text once (${s.length} letters) to prove it.`, panels: view(s.length - 1), vars: { bestLen: bestLen === Infinity ? null : bestLen } });
     return ans;
   },
   reference({ s, t }) {

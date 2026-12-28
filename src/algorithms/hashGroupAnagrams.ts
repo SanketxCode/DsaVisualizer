@@ -5,6 +5,7 @@ interface In { words: string[] }
 
 export const hashGroupAnagrams: AlgoDef<In> = {
   id: 'hash-group-anagrams',
+  layout: 'columns',
   title: 'Group Anagrams',
   summary: 'Give every word a canonical key (its sorted letters) and bucket words that share a key.',
   intuition: 'Two words are anagrams exactly when they have the same multiset of letters. Sorting the letters (or counting them) produces one canonical form per group, so a map from key to list does all the grouping.',
@@ -28,9 +29,9 @@ export const hashGroupAnagrams: AlgoDef<In> = {
   ],
   presets: [
     { label: 'Classic', input: { words: ['eat', 'tea', 'tan', 'ate', 'nat', 'bat'] } },
-    { label: 'Empty string and singles', input: { words: ['', 'a', '', 'b'] } },
+    { label: 'What if there are empty words?', input: { words: ['', 'a', '', 'b'] } },
     { label: 'All one group', input: { words: ['abc', 'cab', 'bca'] } },
-    { label: 'No anagrams', input: { words: ['ab', 'cd', 'ef'] } },
+    { label: 'What if nothing matches?', input: { words: ['ab', 'cd', 'ef'] } },
   ],
   random: (rng) => ({ words: Array.from({ length: randInt(rng, 1, 8) }, () => Array.from({ length: randInt(rng, 0, 3) }, () => 'abc'[randInt(rng, 0, 2)]).join('')) }),
   format: (i) => i.words.map((w) => (w === '' ? '""' : w)).join(' '),
@@ -38,21 +39,21 @@ export const hashGroupAnagrams: AlgoDef<In> = {
   run({ words }, rec) {
     const groups = new Map<string, string[]>();
     const view = (i: number) => [
-      { kind: 'array' as const, title: 'Words', items: words.map((w) => (w === '' ? '""' : w)), marks: Object.fromEntries(words.map((_, x) => [x, x < i ? 'done' : x === i ? 'active' : 'dim'])) as Record<number, 'done' | 'active' | 'dim'>, pointers: [{ name: 'i', index: Math.min(i, words.length - 1) }] },
-      { kind: 'items' as const, title: 'Groups: key -> words', variant: 'set' as const, items: [...groups.entries()].map(([k, v]) => `"${k}": ${v.map((w) => (w === '' ? '""' : w)).join(', ')}`) },
+      { kind: 'array' as const, title: 'Words, handled one at a time', items: words.map((w) => (w === '' ? '""' : w)), marks: Object.fromEntries(words.map((_, x) => [x, x < i ? 'done' : x === i ? 'active' : 'dim'])) as Record<number, 'done' | 'active' | 'dim'>, pointers: [{ name: 'this word', index: Math.min(i, words.length - 1) }] },
+      { kind: 'items' as const, title: 'Groups: shared letter signature, then its words', variant: 'set' as const, items: [...groups.entries()].map(([k, v]) => `"${k}": ${v.map((w) => (w === '' ? '""' : w)).join(', ')}`) },
     ];
-    rec.frame({ line: 'init', note: 'An empty map from canonical key to the list of words with that key.', panels: view(0), vars: {} });
+    rec.frame({ line: 'init', note: 'Words made of the same letters are anagrams. We will give each word a signature (its letters in alphabetical order) so anagrams get the identical signature and land in the same group.', panels: view(0), vars: {} });
     for (let i = 0; i < words.length; i++) {
       const w = words[i];
       const key = [...w].sort().join('');
-      rec.frame({ line: 'key', note: `Sort the letters of "${w}" to get its canonical key "${key}". Every anagram of it produces the same key.`, panels: view(i), vars: { i, key } });
+      rec.frame({ line: 'key', note: `Put the letters of "${w}" in alphabetical order to get the signature "${key}". Every anagram of it gives exactly this signature.`, panels: view(i), vars: { i, key } });
       rec.compare();
       const existed = groups.has(key);
       if (!existed) groups.set(key, []);
       groups.get(key)!.push(w); rec.write();
-      rec.frame({ line: 'add', note: existed ? `Key "${key}" already exists, so "${w}" joins that group.` : `Key "${key}" is new: start a group with "${w}".`, panels: view(i + 1), vars: { i, key, groups: groups.size } });
+      rec.frame({ line: 'add', note: existed ? `We have seen signature "${key}" before, so "${w}" joins that group.` : `Nobody has this signature yet, so "${w}" starts a new group.`, panels: view(i + 1), vars: { i, key, groups: groups.size } });
     }
-    rec.frame({ line: 'done', note: `${groups.size} group(s) in total.`, panels: view(words.length), vars: { groups: groups.size } });
+    rec.frame({ line: 'done', note: `${words.length} words fell into ${groups.size} group${groups.size === 1 ? '' : 's'}, with a single look at each word and no word-against-word comparing.`, panels: view(words.length), vars: { groups: groups.size } });
     return [...groups.values()];
   },
   reference({ words }) {

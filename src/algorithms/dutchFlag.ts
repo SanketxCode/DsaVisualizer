@@ -4,6 +4,7 @@ import { parseNumbers } from './util';
 
 export const dutchFlag: AlgoDef<number[]> = {
   id: 'arr-dutch-flag',
+  layout: 'columns',
   title: 'Dutch National Flag: Sort Colors',
   summary: 'Three pointers partition an array of 0, 1, 2 into three zones in one pass.',
   intuition: 'Keep four regions: zeros on the left, ones next, unknown in the middle, twos on the right. Look at the first unknown element and send it to the right zone. Each step shrinks the unknown region by one.',
@@ -28,8 +29,8 @@ export const dutchFlag: AlgoDef<number[]> = {
   presets: [
     { label: 'Classic', input: [2, 0, 2, 1, 1, 0] },
     { label: 'Already sorted', input: [0, 0, 1, 1, 2, 2] },
-    { label: 'Reversed', input: [2, 2, 1, 1, 0, 0] },
-    { label: 'Only twos and zeros', input: [2, 0, 2, 0, 2] },
+    { label: 'What if it starts fully reversed?', input: [2, 2, 1, 1, 0, 0] },
+    { label: 'What if there are no 1s?', input: [2, 0, 2, 0, 2] },
   ],
   random: (rng) => Array.from({ length: randInt(rng, 2, 11) }, () => randInt(rng, 0, 2)),
   format: (a) => a.join(', '),
@@ -45,27 +46,30 @@ export const dutchFlag: AlgoDef<number[]> = {
       for (let k = hi + 1; k < n; k++) m[k] = 'done';
       Object.assign(m, hot);
       const c = (x: number) => Math.max(0, Math.min(n - 1, x));
-      return [{ kind: 'array' as const, items: [...a], marks: m, pointers: [{ name: 'lo', index: c(lo) }, { name: 'mid', index: c(mid) }, { name: 'hi', index: c(hi) }] }];
+      return [
+        { kind: 'array' as const, title: 'Colours: 0s on the left, 2s on the right, unsorted in between', items: [...a], marks: m, pointers: [{ name: 'next 1 goes here', index: c(lo) }, { name: 'looking at', index: c(mid) }, { name: 'next 2 goes here', index: c(hi) }] },
+        { kind: 'array' as const, title: 'Zone sizes: 0s, 1s, not yet looked at, 2s', items: [lo, mid - lo, Math.max(0, hi - mid + 1), n - 1 - hi], marks: { 0: 'done' as Mark, 1: 'visited' as Mark, 2: 'active' as Mark, 3: 'done' as Mark } },
+      ];
     };
-    rec.frame({ line: 'init', note: 'Everything is unknown. Zeros will collect on the left, twos on the right.', panels: view(), vars: { lo, mid, hi } });
+    rec.frame({ line: 'init', note: 'Nothing is sorted yet. We will grow a zone of 0s on the left and a zone of 2s on the right, and the 1s end up in the middle on their own.', panels: view(), vars: { lo, mid, hi } });
     while (mid <= hi) {
       rec.compare();
       if (a[mid] === 0) {
         [a[lo], a[mid]] = [a[mid], a[lo]];
         rec.write(2);
-        rec.frame({ line: 'zero', note: `a[mid] is 0: swap it into the zero zone at lo=${lo}, then grow both zones (lo++, mid++).`, panels: view({ [lo]: 'swap', [mid]: 'swap' }), vars: { lo, mid, hi } });
+        rec.frame({ line: 'zero', note: `A 0 belongs on the left. Swap it into the 0 zone, which grows by one, and move on.`, panels: view({ [lo]: 'swap', [mid]: 'swap' }), vars: { lo, mid, hi } });
         lo++; mid++;
       } else if (a[mid] === 1) {
-        rec.frame({ line: 'one', note: 'a[mid] is 1: it is already in the middle zone, just advance mid.', panels: view({ [mid]: 'active' }), vars: { lo, mid, hi } });
+        rec.frame({ line: 'one', note: 'A 1 is already in the right area (the middle). Just move on.', panels: view({ [mid]: 'active' }), vars: { lo, mid, hi } });
         mid++;
       } else {
         [a[mid], a[hi]] = [a[hi], a[mid]];
         rec.write(2);
-        rec.frame({ line: 'two', note: `a[mid] is 2: swap it to the right end (hi=${hi}) and shrink hi. mid stays, because the value that arrived from hi is not yet examined.`, panels: view({ [mid]: 'swap', [hi]: 'swap' }), vars: { lo, mid, hi } });
+        rec.frame({ line: 'two', note: `A 2 belongs on the right. Swap it to the 2 zone. We do not move on yet, because the number that just arrived has not been looked at.`, panels: view({ [mid]: 'swap', [hi]: 'swap' }), vars: { lo, mid, hi } });
         hi--;
       }
     }
-    rec.frame({ line: 'end', note: 'mid passed hi: no unknown elements remain. Sorted in one pass.', panels: view(), vars: { lo, mid, hi } });
+    rec.frame({ line: 'end', note: `No unlooked numbers remain: ${lo} zeros, ${mid - lo} ones, ${n - 1 - hi} twos, all sorted in a single pass over ${n} numbers.`, panels: view(), vars: { lo, mid, hi } });
     return a;
   },
   reference: (input) => [...input].sort((x, y) => x - y),

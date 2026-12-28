@@ -3,6 +3,7 @@ import { randInt } from '../engine/record';
 
 export const threeSum: AlgoDef<number[]> = {
   id: 'arr-three-sum',
+  layout: 'columns',
   title: '3Sum',
   summary: 'Sort, fix one number, then solve pair-sum with two pointers on the rest, skipping duplicates.',
   intuition: '3Sum is "pair sum" repeated: for each fixed a[i] you need two numbers in the suffix that add to -a[i]. Sorting makes that pair search linear and also puts duplicates next to each other so they are easy to skip.',
@@ -30,8 +31,8 @@ export const threeSum: AlgoDef<number[]> = {
   ],
   presets: [
     { label: 'Classic', input: [-1, 0, 1, 2, -1, -4] },
-    { label: 'All zeros (duplicates)', input: [0, 0, 0, 0] },
-    { label: 'No triple', input: [1, 2, 3, 4] },
+    { label: 'What if every number is the same?', input: [0, 0, 0, 0] },
+    { label: 'What if nothing adds to zero?', input: [1, 2, 3, 4] },
     { label: 'Many duplicates', input: [-2, 0, 0, 2, 2, -2] },
   ],
   random: (rng) => Array.from({ length: randInt(rng, 3, 9) }, () => randInt(rng, -4, 4)),
@@ -44,46 +45,46 @@ export const threeSum: AlgoDef<number[]> = {
     const view = (marks: Record<number, Mark> = {}) => {
       const m: Record<number, Mark> = { ...marks };
       const ptr = [];
-      if (i < n) ptr.push({ name: 'i', index: i });
-      if (l >= 0 && l < n) ptr.push({ name: 'l', index: l });
-      if (r >= 0 && r < n) ptr.push({ name: 'r', index: r });
+      if (i < n) ptr.push({ name: 'fixed', index: i });
+      if (l >= 0 && l < n) ptr.push({ name: 'left', index: l });
+      if (r >= 0 && r < n) ptr.push({ name: 'right', index: r });
       return [
-        { kind: 'array' as const, title: 'sorted', items: [...a], marks: m, pointers: ptr },
-        { kind: 'array' as const, title: 'triples found', items: out.map((t) => `[${t.join(',')}]`) },
+        { kind: 'array' as const, title: 'Sorted numbers: pick one, then squeeze a pair from both ends', items: [...a], marks: m, pointers: ptr },
+        { kind: 'array' as const, title: 'Triples that add to zero', items: out.map((t) => `[${t.join(',')}]`) },
       ];
     };
-    rec.frame({ line: 'sort', note: 'Sort first: pair search needs order, and duplicates become neighbours.', panels: view(), vars: { n } });
+    rec.frame({ line: 'sort', note: 'Sorting first is what makes this fast: the two ends can now be squeezed toward a target, and repeated numbers sit side by side so they are easy to skip.', panels: view(), vars: { n } });
     for (i = 0; i < n - 2; i++) {
       l = -1; r = -1;
       if (i > 0 && a[i] === a[i - 1]) {
-        rec.frame({ line: 'skip', note: `a[${i}]=${a[i]} equals the previous value, so every triple starting with it was already found. Skip.`, panels: view({ [i]: 'dim' }), vars: { i } });
+        rec.frame({ line: 'skip', note: `We already tried ${a[i]} as the first number, so trying it again would only repeat the same triples. Skip it.`, panels: view({ [i]: 'dim' }), vars: { i } });
         continue;
       }
       if (a[i] > 0) {
-        rec.frame({ line: 'stop', note: `a[${i}]=${a[i]} is positive and everything after it is >= it, so no triple can reach 0. Stop.`, panels: view({ [i]: 'compare' }), vars: { i } });
+        rec.frame({ line: 'stop', note: `${a[i]} is positive and everything after it is even bigger, so three of them can never add up to zero. Nothing left to find, stop early.`, panels: view({ [i]: 'compare' }), vars: { i } });
         break;
       }
       l = i + 1; r = n - 1;
-      rec.frame({ line: 'ptr', note: `Fix ${a[i]}. Now find two numbers in [${l}..${r}] adding to ${-a[i]}.`, panels: view({ [i]: 'active' }), vars: { i, l, r } });
+      rec.frame({ line: 'ptr', note: `Pick ${a[i]} as the first number. Now we need two numbers further right that add up to ${-a[i]}, so we squeeze in from both ends.`, panels: view({ [i]: 'active' }), vars: { i, l, r } });
       while (l < r) {
         const s = a[i] + a[l] + a[r];
         rec.compare();
         if (s === 0) {
           out.push([a[i], a[l], a[r]]);
-          rec.frame({ line: 'hit', note: `${a[i]} + ${a[l]} + ${a[r]} = 0. Record it, move both pointers, and skip repeated left values.`, panels: view({ [i]: 'found', [l]: 'found', [r]: 'found' }), vars: { i, l, r, sum: s } });
+          rec.frame({ line: 'hit', note: `${a[i]} + ${a[l]} + ${a[r]} = 0. A match! Save it, move both ends inward and skip repeats so it is not saved twice.`, panels: view({ [i]: 'found', [l]: 'found', [r]: 'found' }), vars: { i, l, r, sum: s } });
           l++; r--;
           while (l < r && a[l] === a[l - 1]) l++;
         } else if (s < 0) {
-          rec.frame({ line: 'small', note: `Sum ${s} < 0: need a larger value, so l++.`, panels: view({ [i]: 'active', [l]: 'compare', [r]: 'active' }), vars: { i, l, r, sum: s } });
+          rec.frame({ line: 'small', note: `The total is ${s}, too low. Moving the left end right gives a bigger number.`, panels: view({ [i]: 'active', [l]: 'compare', [r]: 'active' }), vars: { i, l, r, sum: s } });
           l++;
         } else {
-          rec.frame({ line: 'big', note: `Sum ${s} > 0: need a smaller value, so r--.`, panels: view({ [i]: 'active', [l]: 'active', [r]: 'compare' }), vars: { i, l, r, sum: s } });
+          rec.frame({ line: 'big', note: `The total is ${s}, too high. Moving the right end left gives a smaller number.`, panels: view({ [i]: 'active', [l]: 'active', [r]: 'compare' }), vars: { i, l, r, sum: s } });
           r--;
         }
       }
     }
     i = n; l = -1; r = -1;
-    rec.frame({ line: 'ret', note: `Done: ${out.length} unique triple(s).`, panels: view(), vars: { found: out.length } });
+    rec.frame({ line: 'ret', note: `Done: ${out.length} unique triple${out.length === 1 ? '' : 's'}. Each pick needed one squeeze across the numbers, about ${n * n} steps for ${n} numbers instead of ${n * n * n} for trying every triple.`, panels: view(), vars: { found: out.length } });
     return out;
   },
   reference(input) {
