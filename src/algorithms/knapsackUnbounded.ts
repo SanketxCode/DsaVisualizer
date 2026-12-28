@@ -25,8 +25,8 @@ export const knapsackUnbounded: AlgoDef<In> = {
     { key: 'done', text: 'return dp[cap];' },
   ],
   presets: [
-    { label: 'Reuse helps', input: { w: [3, 4], v: [4, 5], cap: 10 } },
-    { label: 'Single item repeated', input: { w: [2], v: [3], cap: 7 } },
+    { label: 'What if we can reuse items? Weights 3 and 4', input: { w: [3, 4], v: [4, 5], cap: 10 } },
+    { label: 'What if one item is repeated over and over?', input: { w: [2], v: [3], cap: 7 } },
     { label: 'Item too heavy', input: { w: [9], v: [20], cap: 5 } },
     { label: 'Zero capacity', input: { w: [1, 2], v: [1, 3], cap: 0 } },
   ],
@@ -37,7 +37,7 @@ export const knapsackUnbounded: AlgoDef<In> = {
   format: (i) => `w=[${i.w}] v=[${i.v}] cap=${i.cap}`,
   run({ w, v, cap }, rec) {
     const dp: number[] = Array(cap + 1).fill(0);
-    const view = (marks: Record<number, 'active' | 'compare' | 'found' | 'done'>) => [{ kind: 'array' as const, title: 'dp[c] = best value with weight <= c (items reusable)', items: dp, marks }];
+    const view = (marks: Record<number, 'active' | 'compare' | 'found' | 'done'>) => [{ kind: 'array' as const, title: 'Best value for each amount of room (items can repeat)', items: dp, marks }];
     rec.frame({ line: 'init', note: `Each cell is the best value for that much room. With no room the value is 0. Items (weight, value): ${w.map((x, k) => `(${x}, ${v[k]})`).join(' ')}, and each can be used as many times as we like.`, panels: view({ 0: 'done' }), vars: { cap } });
     for (let c = 1; c <= cap; c++) {
       const marks: Record<number, 'active' | 'compare' | 'found' | 'done'> = { [c]: 'active' };
@@ -52,7 +52,7 @@ export const knapsackUnbounded: AlgoDef<In> = {
       rec.write();
       rec.frame({ line: 'try', note: best >= 0 ? `Room ${c}: the best last item to add is #${best + 1}. It leaves ${c - w[best]} of room, already solved, so the value is ${dp[c]}. The item can be reused because the smaller cell may already contain it.` : `Room ${c}: no item improves on what we already have (${dp[c]}).`, panels: view({ ...marks, [c]: 'found' }), vars: { c } });
     }
-    rec.frame({ line: 'done', note: `Best value is ${dp[cap]}.`, panels: view({ [cap]: 'done' }), vars: { answer: dp[cap] } });
+    rec.frame({ line: 'done', note: `Best value is ${dp[cap]} with room ${cap}. We solved ${cap + 1} room sizes once each; the table is reused because an item may be added again on top of a smaller solution.`, panels: view({ [cap]: 'done' }), vars: { answer: dp[cap] } });
     return dp[cap];
   },
   reference({ w, v, cap }) {

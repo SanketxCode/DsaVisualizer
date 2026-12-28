@@ -26,9 +26,8 @@ export const houseRobber: AlgoDef<In> = {
     { key: 'done', text: 'return dp[n];' },
   ],
   presets: [
-    { label: '2 7 9 3 1', input: { nums: [2, 7, 9, 3, 1] } },
-    { label: 'Single house', input: { nums: [5] } },
-    { label: 'Two houses', input: { nums: [4, 9] } },
+    { label: 'What if the biggest house is a trap? 2 7 9 3 1', input: { nums: [2, 7, 9, 3, 1] } },
+    { label: 'Only one house', input: { nums: [5] } },
     { label: 'What if big and small alternate?', input: { nums: [1, 20, 1, 20, 1, 20] } },
   ],
   random: (rng) => ({ nums: Array.from({ length: randInt(rng, 1, 9) }, () => randInt(rng, 0, 20)) }),
@@ -39,7 +38,7 @@ export const houseRobber: AlgoDef<In> = {
     const dp: (number | null)[] = Array(n + 1).fill(null);
     const view = (marks: Record<number, 'active' | 'compare' | 'done' | 'dim'>, nm: Record<number, 'active' | 'found' | 'dim'> = {}) => [
       { kind: 'array' as const, title: 'Money in each house', items: nums, marks: nm },
-      { kind: 'array' as const, title: 'Best loot using only the first i houses', items: dp.map((x) => (x === null ? '?' : x)), marks },
+      { kind: 'array' as const, title: 'Best loot if the street ended at this house', items: dp.map((x) => (x === null ? '?' : x)), marks },
     ];
     dp[0] = 0;
     dp[1] = nums[0];
@@ -52,7 +51,8 @@ export const houseRobber: AlgoDef<In> = {
       rec.write();
       rec.frame({ line: 'choose', note: `House ${i} has ${nums[i - 1]}. If we rob it we must skip its neighbour, so we add it to the best from two houses back: ${dp[i - 2]} + ${nums[i - 1]} = ${rob}. If we skip it we keep the best so far: ${skip}. ${rob > skip ? 'Robbing wins' : 'Skipping is at least as good'}, so this cell is ${dp[i]}.`, panels: view({ [i]: 'active', [i - 1]: 'compare', [i - 2]: 'compare' }, { [i - 1]: rob > skip ? 'found' : 'dim' }), vars: { i } });
     }
-    rec.frame({ line: 'done', note: `The most we can take without hitting two neighbours is ${dp[n]}. We made one decision per house instead of trying every subset.`, panels: view({ [n]: 'done' }), vars: { answer: dp[n] as number } });
+    const total = nums.reduce((a, b) => a + b, 0);
+    rec.frame({ line: 'done', note: `The most we can take without hitting two neighbours is ${dp[n]} out of ${total} sitting in all the houses. We made ${n} quick decisions instead of checking every possible choice of houses.`, panels: view({ [n]: 'done' }), vars: { answer: dp[n] as number } });
     return dp[n];
   },
   reference({ nums }) {

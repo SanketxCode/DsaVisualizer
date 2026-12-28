@@ -26,11 +26,10 @@ export const greedyCandy: AlgoDef<In> = {
     { key: 'done', text: 'return sum(candy);' },
   ],
   presets: [
-    { label: 'Classic', input: { ratings: [1, 0, 2] } },
+    { label: 'Classic: why one pass is not enough (1 0 2)', input: { ratings: [1, 0, 2] } },
     { label: 'What if neighbours are equal?', input: { ratings: [1, 2, 2] } },
-    { label: 'Valley', input: { ratings: [5, 3, 1, 3, 5] } },
-    { label: 'Descending run', input: { ratings: [4, 3, 2, 1] } },
-    { label: 'Single child', input: { ratings: [7] } },
+    { label: 'What if a valley sits in the middle?', input: { ratings: [5, 3, 1, 3, 5] } },
+    { label: 'What if ratings only fall? (the right pass does the work)', input: { ratings: [4, 3, 2, 1] } },
   ],
   random: (rng) => ({ ratings: Array.from({ length: randInt(rng, 1, 10) }, () => randInt(rng, 1, 5)) }),
   format: (i) => i.ratings.join(', '),
@@ -39,8 +38,8 @@ export const greedyCandy: AlgoDef<In> = {
     const n = r.length;
     const c: number[] = Array(n).fill(1);
     const view = (marks: Record<number, Mark> = {}, p?: number) => [
-      { kind: 'bars' as const, title: 'Ratings', items: [...r], marks, pointers: p === undefined ? [] : [{ name: 'i', index: p }] },
-      { kind: 'array' as const, title: 'Candies', items: [...c], marks },
+      { kind: 'bars' as const, title: 'Rating of each child (taller = higher)', items: [...r], marks, pointers: p === undefined ? [] : [{ name: 'child', index: p }] },
+      { kind: 'array' as const, title: 'Candies given so far', items: [...c], marks },
     ];
     rec.frame({ line: 'init', note: 'Everyone needs at least one candy, so start everybody at 1. Then we fix each neighbour rule one direction at a time.', panels: view(), vars: { n } });
     for (let i = 1; i < n; i++) {
@@ -63,7 +62,7 @@ export const greedyCandy: AlgoDef<In> = {
       }
     }
     const total = c.reduce((a, b) => a + b, 0);
-    rec.frame({ line: 'done', note: `Both directions are satisfied with the fewest candies possible: ${total} in total. Each child only ever got what a neighbour forced.`, panels: view(Object.fromEntries(c.map((_, k) => [k, 'done'])) as Record<number, Mark>), vars: { total } });
+    rec.frame({ line: 'done', note: `Both directions are satisfied with the fewest candies possible: ${total} in total. That is ${total - n} more than the minimum of one each, and every extra candy was forced by a higher-rated neighbour.`, panels: view(Object.fromEntries(c.map((_, k) => [k, 'done'])) as Record<number, Mark>), vars: { total } });
     return total;
   },
   reference({ ratings: r }) {

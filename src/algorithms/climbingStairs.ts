@@ -24,7 +24,7 @@ export const climbingStairs: AlgoDef<In> = {
     { key: 'step', text: '  dp[i] = dp[i-1] + dp[i-2];' },
     { key: 'done', text: 'return dp[n];' },
   ],
-  presets: [{ label: 'n = 5', input: { n: 5 } }, { label: 'Just one step', input: { n: 1 } }, { label: 'n = 2', input: { n: 2 } }, { label: 'n = 10', input: { n: 10 } }],
+  presets: [{ label: 'Small staircase: 5 steps', input: { n: 5 } }, { label: 'What if there is just 1 step?', input: { n: 1 } }, { label: 'What if the staircase is long? 12 steps', input: { n: 12 } }, { label: 'Two steps', input: { n: 2 } }],
   random: (rng) => ({ n: randInt(rng, 1, 12) }),
   format: (i) => `n=${i.n}`,
   parse: (t) => { const n = Number(t.replace(/\D/g, '')); return n >= 1 && n <= 15 ? { n } : null; },
@@ -39,7 +39,7 @@ export const climbingStairs: AlgoDef<In> = {
       rec.write();
       rec.frame({ line: 'step', note: `The last move into step ${i} is either one step up from step ${i - 1} (${dp[i - 1]} ways to get there) or two steps up from step ${i - 2} (${dp[i - 2]} ways). Those two cells are already filled, so we just add them: ${dp[i]}.`, panels: view({ [i]: 'active', [i - 1]: 'compare', [i - 2]: 'compare' }), vars: { i } });
     }
-    rec.frame({ line: 'done', note: `There are ${dp[n]} ways to climb ${n} steps. We computed ${n} cells instead of listing every sequence of moves one by one.`, panels: view({ [n]: 'done' }), vars: { answer: dp[n] as number } });
+    rec.frame({ line: 'done', note: `There are ${dp[n]} ways to climb ${n} steps. We filled just ${n + 1} cells; listing every sequence of moves one by one would mean writing out all ${dp[n]} of them, and that number grows fast as the staircase gets longer.`, panels: view({ [n]: 'done' }), vars: { answer: dp[n] as number } });
     return dp[n];
   },
   reference({ n }) { const go = (k: number): number => (k < 0 ? 0 : k === 0 ? 1 : go(k - 1) + go(k - 2)); return go(n); },

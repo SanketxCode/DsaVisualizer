@@ -26,10 +26,9 @@ export const palindromicSubstring: AlgoDef<In> = {
     { key: 'done', text: 'return s.slice(start, start + best);' },
   ],
   presets: [
-    { label: 'babad', input: { s: 'babad' } },
-    { label: 'cbbd', input: { s: 'cbbd' } },
-    { label: 'Single char', input: { s: 'a' } },
-    { label: 'Whole string palindrome', input: { s: 'racecar' } },
+    { label: 'Two answers tie: babad', input: { s: 'babad' } },
+    { label: 'What if the middle is between two letters? cbbd', input: { s: 'cbbd' } },
+    { label: 'What if the whole word is a palindrome? racecar', input: { s: 'racecar' } },
   ],
   random: (rng) => ({ s: Array.from({ length: randInt(rng, 1, 7) }, () => 'abc'[randInt(rng, 0, 2)]).join('') }),
   format: (i) => i.s,
@@ -40,7 +39,7 @@ export const palindromicSubstring: AlgoDef<In> = {
     let best = 1;
     let start = 0;
     const view = (marks: Record<string, Mark>) => [{
-      kind: 'table' as const, title: 'dp[i][j] = s[i..j] is a palindrome (only j >= i used)',
+      kind: 'table' as const, title: 'Is the piece from the row letter to the column letter a palindrome? (T = yes)',
       rowLabels: s.split(''), colLabels: s.split(''), cells: dp.map((r, i) => r.map((x, j) => (j < i ? '' : x ? 'T' : 'F'))), marks,
     }];
     for (let i = 0; i < n; i++) dp[i][i] = true;
@@ -61,7 +60,7 @@ export const palindromicSubstring: AlgoDef<In> = {
         if (dp[i][j] && len === best) rec.frame({ line: 'track', note: `New longest so far: "${s.slice(start, start + best)}" (${best} letters).`, panels: view({ [`${i},${j}`]: 'done' }), vars: { best, start } });
       }
     }
-    rec.frame({ line: 'done', note: `The longest palindrome is "${s.slice(start, start + best)}" (${best} letters), found by checking each piece once using the smaller piece inside it.`, panels: view({ [`${start},${start + best - 1}`]: 'done' }), vars: { answer: best } });
+    rec.frame({ line: 'done', note: `The longest palindrome is "${s.slice(start, start + best)}" (${best} letters). We checked ${n * (n + 1) / 2} pieces once each, reusing the answer for the smaller piece inside every time.`, panels: view({ [`${start},${start + best - 1}`]: 'done' }), vars: { answer: best } });
     return best;
   },
   reference({ s }) {

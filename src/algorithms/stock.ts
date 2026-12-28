@@ -26,10 +26,9 @@ export const stock: AlgoDef<In> = {
     { key: 'done', text: 'return max(free, sold);' },
   ],
   presets: [
-    { label: '1 2 3 0 2', input: { prices: [1, 2, 3, 0, 2] } },
-    { label: 'Always falling', input: { prices: [5, 4, 3, 2] } },
-    { label: 'Single day', input: { prices: [7] } },
-    { label: 'Zig-zag', input: { prices: [1, 5, 1, 5, 1, 5] } },
+    { label: 'What if we must rest a day after selling? 1 2 3 0 2', input: { prices: [1, 2, 3, 0, 2] } },
+    { label: 'What if prices only fall?', input: { prices: [5, 4, 3, 2] } },
+    { label: 'What if prices zig-zag? (the rest day hurts)', input: { prices: [1, 5, 1, 5, 1, 5] } },
   ],
   random: (rng) => ({ prices: Array.from({ length: randInt(rng, 1, 8) }, () => randInt(rng, 0, 9)) }),
   format: (i) => i.prices.join(' '),
@@ -42,8 +41,8 @@ export const stock: AlgoDef<In> = {
     const rows: number[][] = [[], [], []];
     const show = (x: number) => (x === NEG ? '-' : x);
     const view = (day: number) => [{
-      kind: 'table' as const, title: 'best profit per state at the end of each day (- = impossible)',
-      rowLabels: ['hold', 'sold', 'free'], colLabels: prices.map((p, d) => `d${d} $${p}`),
+      kind: 'table' as const, title: 'Best profit at the end of each day, by situation (- = cannot be here)',
+      rowLabels: ['holding a share', 'just sold (resting)', 'free to buy'], colLabels: prices.map((p, d) => `d${d} $${p}`),
       cells: rows.map((r) => prices.map((_, d) => (d < r.length ? show(r[d]) : ''))), marks: day >= 0 ? { [`0,${day}`]: 'active' as const, [`1,${day}`]: 'active' as const, [`2,${day}`]: 'active' as const } : {},
     }];
     rec.frame({ line: 'init', note: 'Each day we are in one of three situations: holding a share, just sold (resting for a day), or free to buy. Before day 0 we are free with 0 profit.', panels: view(-1), vars: { free } });
@@ -55,10 +54,10 @@ export const stock: AlgoDef<In> = {
       hold = nh; sold = ns; free = nf;
       rows[0].push(hold); rows[1].push(sold); rows[2].push(free);
       rec.write(3);
-      rec.frame({ line: 'next', note: `Day ${d} at price ${p}: hold = max(keep, buy from free) = ${show(hold)}; sold = previous hold + ${p} = ${show(sold)}; free = max(stay free, finish cooldown) = ${show(free)}.`, panels: view(d), vars: { day: d, hold: hold === NEG ? null : hold, sold: sold === NEG ? null : sold, free } });
+      rec.frame({ line: 'next', note: `Day ${d}, price ${p}. Holding a share: best is ${show(hold)} (keep yesterday's share or buy today). Just sold: ${show(sold)} (we sold the share we held at today's price). Free to buy: ${show(free)} (stay free, or come back from the rest day). Each cell only looks at yesterday's column.`, panels: view(d), vars: { day: d, hold: hold === NEG ? null : hold, sold: sold === NEG ? null : sold, free } });
     });
     const ans = Math.max(free, sold);
-    rec.frame({ line: 'done', note: `Best profit is ${ans}. Ending while still holding a share is never better, so we only compare the situations where we own nothing.`, panels: view(-1), vars: { answer: ans } });
+    rec.frame({ line: 'done', note: `Best profit is ${ans} over ${prices.length} day${prices.length === 1 ? '' : 's'}, using just three numbers per day. Ending while still holding a share is never better, so we only compare the situations where we own nothing.`, panels: view(-1), vars: { answer: ans } });
     return ans;
   },
   reference({ prices }) {

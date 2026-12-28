@@ -25,9 +25,9 @@ export const wordBreak: AlgoDef<In> = {
     { key: 'done', text: 'return dp[n];' },
   ],
   presets: [
-    { label: 'leetcode', input: { s: 'leetcode', dict: ['leet', 'code'] } },
-    { label: 'cars: longest-first fails, still yes', input: { s: 'cars', dict: ['car', 'ca', 'rs'] } },
-    { label: 'applepenapple', input: { s: 'applepenapple', dict: ['apple', 'pen'] } },
+    { label: 'Easy: two words glue together', input: { s: 'leetcode', dict: ['leet', 'code'] } },
+    { label: 'What if the longest word is a trap? (cars)', input: { s: 'cars', dict: ['car', 'ca', 'rs'] } },
+    { label: 'What if a word is reused? (applepenapple)', input: { s: 'applepenapple', dict: ['apple', 'pen'] } },
     { label: 'Single letter', input: { s: 'a', dict: ['a'] } },
   ],
   random: (rng) => {
@@ -40,15 +40,17 @@ export const wordBreak: AlgoDef<In> = {
     const set = new Set(dict);
     const dp: boolean[] = Array(n + 1).fill(false);
     dp[0] = true;
+    let tries = 0;
     const view = (marks: Record<number, 'active' | 'compare' | 'found' | 'done'>, cm: Record<number, 'active' | 'found'> = {}) => [
-      { kind: 'array' as const, title: 's', items: s.split(''), marks: cm },
-      { kind: 'array' as const, title: 'dp[i] = prefix of length i is breakable', items: dp.map((x) => (x ? 'T' : 'F')), marks },
+      { kind: 'array' as const, title: 'The text to cut into words', items: s.split(''), marks: cm },
+      { kind: 'array' as const, title: 'Can the text before this point be cut cleanly? (T = yes, F = no)', items: dp.map((x) => (x ? 'T' : 'F')), marks },
     ];
     rec.frame({ line: 'init', note: `Each cell says whether the text up to that point can be cut into dictionary words (${[...set].join(', ')}). Nothing before the start is trivially fine.`, panels: view({ 0: 'done' }), vars: { n } });
     for (let i = 1; i <= n; i++) {
       let hit = -1;
       for (let j = 0; j < i; j++) {
         rec.compare();
+        tries++;
         if (dp[j] && set.has(s.slice(j, i))) { dp[i] = true; hit = j; rec.write(); break; }
       }
       if (hit >= 0) {
@@ -59,7 +61,7 @@ export const wordBreak: AlgoDef<In> = {
         rec.frame({ line: 'split', note: `No earlier cut works: none of the good earlier points is followed by a dictionary word that ends here. So this point cannot be reached.`, panels: view({ [i]: 'active' }), vars: { i } });
       }
     }
-    rec.frame({ line: 'done', note: dp[n] ? 'The whole text can be cut into dictionary words.' : 'The whole text cannot be cut into dictionary words.', panels: view({ [n]: dp[n] ? 'done' : 'active' }), vars: { answer: dp[n] } });
+    rec.frame({ line: 'done', note: `${dp[n] ? 'The whole text can be cut into dictionary words.' : 'The whole text cannot be cut into dictionary words.'} We looked at ${tries} possible cuts in total; every cell reused the answers of earlier cells instead of restarting from scratch.`, panels: view({ [n]: dp[n] ? 'done' : 'active' }), vars: { answer: dp[n] } });
     return dp[n];
   },
   reference({ s, dict }) {
