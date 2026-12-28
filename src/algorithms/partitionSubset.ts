@@ -1,0 +1,73 @@
+import type { AlgoDef } from '../engine/types';
+import { randInt } from '../engine/record';
+import { parseNumbers } from './util';
+
+interface In { nums: number[] }
+
+export const partitionSubset: AlgoDef<In> = {
+  id: 'dp-partition-subset',
+  title: 'Partition Equal Subset Sum',
+  summary: 'Decide whether the numbers split into two groups with equal sum, by finding a subset that sums to half the total.',
+  intuition: 'Two equal halves exist exactly when some subset sums to total / 2. That is subset-sum, a 0/1 knapsack where reachability replaces value.',
+  invariant: 'After processing the first k numbers, dp[s] is true iff some subset of those numbers sums to exactly s.',
+  traps: [
+    'If the total is odd the answer is false immediately.',
+    'Loop sums DOWNWARD per number so each number is used at most once.',
+    'Target is total / 2, so you can stop the table there instead of at total.',
+    'dp[0] = true (empty subset) is the seed; forgetting it leaves everything false.',
+  ],
+  variations: ['Bitset: dp |= dp << x for O(n * target / 64).', 'Target Sum (LC 494) reduces to this with a shifted target.', 'Minimise the difference between two groups.'],
+  problems: [{ n: 416, title: 'Partition Equal Subset Sum' }, { n: 494, title: 'Target Sum' }, { n: 1049, title: 'Last Stone Weight II' }],
+  complexity: { time: 'O(n * sum)', space: 'O(sum)', why: 'Each number updates every sum up to half the total.' },
+  code: [
+    { key: 'odd', text: 'if (total % 2) return false; target = total / 2;' },
+    { key: 'init', text: 'dp = [true, false, ... ]  // length target + 1' },
+    { key: 'item', text: 'for x of nums:' },
+    { key: 'update', text: '  for s from target down to x: dp[s] ||= dp[s - x];' },
+    { key: 'done', text: 'return dp[target];' },
+  ],
+  presets: [
+    { label: '1 5 11 5 (yes)', input: { nums: [1, 5, 11, 5] } },
+    { label: '1 2 3 5 (no)', input: { nums: [1, 2, 3, 5] } },
+    { label: 'Odd total', input: { nums: [2, 3, 4] } },
+    { label: 'Single number', input: { nums: [4] } },
+  ],
+  random: (rng) => ({ nums: Array.from({ length: randInt(rng, 1, 7) }, () => randInt(rng, 1, 9)) }),
+  format: (i) => i.nums.join(' '),
+  parse: (t) => { const nums = parseNumbers(t, 1, 8, 1, 20); return nums ? { nums } : null; },
+  run({ nums }, rec) {
+    const total = nums.reduce((a, b) => a + b, 0);
+    if (total % 2) {
+      rec.frame({ line: 'odd', note: `Total ${total} is odd, so it can never split into two equal integer halves.`, panels: [{ kind: 'array', title: 'nums', items: nums }], vars: { total } });
+      rec.frame({ line: 'done', note: 'Answer: false.', panels: [{ kind: 'array', title: 'nums', items: nums }], vars: { answer: false } });
+      return false;
+    }
+    const target = total / 2;
+    const dp: boolean[] = Array(target + 1).fill(false);
+    dp[0] = true;
+    const view = (marks: Record<number, 'active' | 'compare' | 'found' | 'done'>) => [
+      { kind: 'array' as const, title: 'nums', items: nums },
+      { kind: 'array' as const, title: `dp[s] = some subset sums to s (target ${target})`, items: dp.map((x) => (x ? 'T' : 'F')), marks },
+    ];
+    rec.frame({ line: 'init', note: `Total ${total}, so look for a subset summing to ${target}. The empty subset makes sum 0 reachable.`, panels: view({ 0: 'done' }), vars: { target } });
+    for (const x of nums) {
+      const marks: Record<number, 'active' | 'compare' | 'found' | 'done'> = {};
+      for (let s = target; s >= x; s--) {
+        rec.compare();
+        if (!dp[s] && dp[s - x]) { dp[s] = true; rec.write(); marks[s] = 'found'; marks[s - x] = 'compare'; }
+      }
+      rec.frame({ line: 'update', note: `Add ${x}: any sum s that was reachable now also makes s + ${x}. Newly reachable sums are highlighted.`, panels: view(marks), vars: { x, target } });
+    }
+    rec.frame({ line: 'done', note: dp[target] ? `${target} is reachable, so the array can be partitioned.` : `${target} is not reachable, so no equal partition exists.`, panels: view({ [target]: dp[target] ? 'done' : 'active' }), vars: { answer: dp[target] } });
+    return dp[target];
+  },
+  reference({ nums }) {
+    const total = nums.reduce((a, b) => a + b, 0);
+    for (let mask = 0; mask < 1 << nums.length; mask++) {
+      let s = 0;
+      for (let i = 0; i < nums.length; i++) if (mask >> i & 1) s += nums[i];
+      if (s * 2 === total) return true;
+    }
+    return false;
+  },
+};
