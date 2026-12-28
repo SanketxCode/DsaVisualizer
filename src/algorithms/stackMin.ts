@@ -6,6 +6,7 @@ interface In { ops: Op[] }
 
 export const stackMin: AlgoDef<In> = {
   id: 'stack-min',
+  layout: 'columns',
   title: 'Min Stack',
   summary: 'A stack that also returns its minimum in O(1), by storing the running minimum next to each element.',
   intuition: 'The minimum only changes when you push or pop. If each entry remembers "the minimum of everything at or below me", then popping simply reveals the previous minimum, with no search.',
@@ -28,9 +29,9 @@ export const stackMin: AlgoDef<In> = {
     { key: 'done', text: '// all operations done' },
   ],
   presets: [
-    { label: 'Classic', input: { ops: [['push', 5], ['push', 2], ['push', 7], ['getMin'], ['pop'], ['pop'], ['getMin'], ['top']] } },
-    { label: 'Duplicate minimum', input: { ops: [['push', 3], ['push', 1], ['push', 1], ['pop'], ['getMin'], ['pop'], ['getMin']] } },
-    { label: 'Decreasing', input: { ops: [['push', 9], ['push', 6], ['push', 3], ['getMin'], ['pop'], ['getMin']] } },
+    { label: 'What if the smallest gets removed?', input: { ops: [['push', 5], ['push', 2], ['push', 7], ['getMin'], ['pop'], ['pop'], ['getMin'], ['top']] } },
+    { label: 'What if the smallest value appears twice?', input: { ops: [['push', 3], ['push', 1], ['push', 1], ['pop'], ['getMin'], ['pop'], ['getMin']] } },
+    { label: 'What if every new value is smaller?', input: { ops: [['push', 9], ['push', 6], ['push', 3], ['getMin'], ['pop'], ['getMin']] } },
   ],
   random: (rng) => {
     const ops: Op[] = [['push', randInt(rng, 1, 9)]];
@@ -51,9 +52,9 @@ export const stackMin: AlgoDef<In> = {
     const mins: number[] = [];
     const out: (number | null)[] = [];
     const view = () => [
-      { kind: 'items' as const, title: 'Values (top on the right)', variant: 'stack' as const, items: [...vals] },
-      { kind: 'items' as const, title: 'Min at or below each entry', variant: 'stack' as const, items: [...mins] },
-      { kind: 'array' as const, title: 'Query results', items: [...out] },
+      { kind: 'items' as const, title: 'The stack of values (newest on the right)', variant: 'stack' as const, items: [...vals] },
+      { kind: 'items' as const, title: 'Smallest value at or below each one (the note beside it)', variant: 'stack' as const, items: [...mins] },
+      { kind: 'array' as const, title: 'Answers given so far', items: [...out] },
     ];
     rec.frame({ line: 'init', note: 'Two piles side by side: the values, and next to each one, the smallest value in the pile up to that point.', panels: view(), vars: { ops: ops.length } });
     for (const op of ops) {
@@ -74,7 +75,7 @@ export const stackMin: AlgoDef<In> = {
         rec.frame({ line: 'getMin', note: `The smallest value is just the note on top: ${mins[mins.length - 1]}. No searching needed.`, panels: view(), vars: { min: mins[mins.length - 1] } });
       }
     }
-    rec.frame({ line: 'done', note: `Done. Every operation took one quick step, even finding the smallest, because the answer was stored with each value.`, panels: view(), vars: {} });
+    rec.frame({ line: 'done', note: `Takeaway: ${ops.length} operations, each a single quick step, even finding the smallest. Writing the answer down beside each value is what made popping safe: the previous smallest was already waiting.`, panels: view(), vars: {} });
     return out;
   },
   reference({ ops }) {

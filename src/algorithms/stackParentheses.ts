@@ -6,6 +6,7 @@ const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
 
 export const stackParentheses: AlgoDef<In> = {
   id: 'stack-parentheses',
+  layout: 'columns',
   title: 'Valid Parentheses',
   summary: 'Push every opener on a stack; each closer must match the opener on top.',
   intuition: 'The most recent unclosed bracket must be the first one to close. That last-in, first-out rule is exactly what a stack gives you.',
@@ -30,11 +31,10 @@ export const stackParentheses: AlgoDef<In> = {
     { key: 'done', text: 'return stack.length === 0;' },
   ],
   presets: [
-    { label: 'Nested valid', input: { s: '({[]})' } },
-    { label: 'Wrong nesting', input: { s: '([)]' } },
-    { label: 'Unclosed opener', input: { s: '((' } },
-    { label: 'Closer first', input: { s: ')(' } },
-    { label: 'Empty string', input: { s: '' } },
+    { label: 'What if the brackets nest properly?', input: { s: '({[]})' } },
+    { label: 'What if they close in the wrong order?', input: { s: '([)]' } },
+    { label: 'What if one is never closed?', input: { s: '((' } },
+    { label: 'What if a closer comes first?', input: { s: ')(' } },
   ],
   random: (rng) => ({ s: Array.from({ length: randInt(rng, 0, 10) }, () => '()[]{}'[randInt(rng, 0, 5)]).join('') }),
   format: (i) => (i.s === '' ? '(empty)' : i.s),
@@ -42,10 +42,10 @@ export const stackParentheses: AlgoDef<In> = {
   run({ s }, rec) {
     const stack: string[] = [];
     const view = (i: number, m: Mark | null) => [
-      { kind: 'array' as const, title: 'Input', items: s.split(''), marks: m && i < s.length ? { [i]: m } : {}, pointers: i < s.length ? [{ name: 'i', index: i }] : [] },
-      { kind: 'items' as const, title: 'Stack (top on the right)', variant: 'stack' as const, items: [...stack] },
+      { kind: 'array' as const, title: 'The text, one bracket at a time', items: s.split(''), marks: m && i < s.length ? { [i]: m } : {}, pointers: i < s.length ? [{ name: 'now reading', index: i }] : [] },
+      { kind: 'items' as const, title: 'Open brackets waiting to be closed (newest on the right)', variant: 'stack' as const, items: [...stack] },
     ];
-    rec.frame({ line: 'init', note: 'We keep a pile of brackets that are still waiting to be closed. It starts empty.', panels: view(0, null), vars: { n: s.length } });
+    rec.frame({ line: 'init', note: 'The newest open bracket must be the first one closed. So we keep a pile of open brackets, and only ever look at the top of it.', panels: view(0, null), vars: { n: s.length } });
     for (let i = 0; i < s.length; i++) {
       const c = s[i];
       if (!(c in PAIRS)) {
@@ -54,7 +54,7 @@ export const stackParentheses: AlgoDef<In> = {
         continue;
       }
       if (stack.length === 0) {
-        rec.frame({ line: 'empty', note: `'${c}' closes a bracket, but nothing is open. Invalid.`, panels: view(i, 'swap'), vars: { i, c } });
+        rec.frame({ line: 'empty', note: `'${c}' closes a bracket, but nothing is open. Invalid: there is nothing for it to close.`, panels: view(i, 'swap'), vars: { i, c } });
         return false;
       }
       const top = stack.pop()!; rec.compare();
@@ -64,7 +64,7 @@ export const stackParentheses: AlgoDef<In> = {
       }
       rec.frame({ line: 'ok', note: `'${c}' closes the newest opener '${top}'. That pair is done and leaves the pile.`, panels: view(i, 'found'), vars: { i, c, size: stack.length } });
     }
-    rec.frame({ line: 'done', note: stack.length === 0 ? 'The text is finished and nothing is left waiting: every bracket was closed in the right order. Valid.' : `The text is finished but ${stack.length} bracket${stack.length === 1 ? ' is' : 's are'} still waiting to be closed. Invalid.`, panels: view(s.length, null), vars: { size: stack.length } });
+    rec.frame({ line: 'done', note: stack.length === 0 ? `Takeaway: the text is finished and the pile is empty. All ${s.length} brackets pair up and close newest first, so it is valid.` : `The text is finished but ${stack.length} bracket${stack.length === 1 ? ' is' : 's are'} still waiting to be closed. Invalid.`, panels: view(s.length, null), vars: { size: stack.length } });
     return stack.length === 0;
   },
   reference({ s }) {

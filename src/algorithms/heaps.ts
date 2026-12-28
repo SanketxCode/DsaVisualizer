@@ -140,6 +140,7 @@ export const topK: AlgoDef<{ a: number[]; k: number }> = {
 // ---------- Merge K sorted lists ----------
 export const mergeK: AlgoDef<{ lists: number[][] }> = {
   id: 'heap-merge-k',
+  layout: 'columns',
   title: 'Merge K Sorted Lists',
   summary: 'Keep the current front of each list in a min-heap; pop the smallest, output it, and push the next value from the same list.',
   intuition: 'The overall smallest unplaced value must be the front of one of the k lists, so the heap only ever needs k entries. Picking the winner costs O(log k) instead of scanning all k fronts.',
@@ -160,10 +161,9 @@ export const mergeK: AlgoDef<{ lists: number[][] }> = {
     { key: 'done', text: 'return out;' },
   ],
   presets: [
-    { label: 'Three lists', input: { lists: [[1, 4, 7], [2, 5, 8], [3, 6, 9]] } },
-    { label: 'Uneven lengths', input: { lists: [[1, 2, 3, 4], [5], [0, 6]] } },
-    { label: 'One empty list', input: { lists: [[], [1, 3], [2]] } },
-    { label: 'Duplicates across lists', input: { lists: [[1, 1], [1, 2]] } },
+    { label: 'What if three lists take turns?', input: { lists: [[1, 4, 7], [2, 5, 8], [3, 6, 9]] } },
+    { label: 'What if one list is much longer than the rest?', input: { lists: [[1, 2, 3, 4], [5], [0, 6]] } },
+    { label: 'What if one list is empty?', input: { lists: [[], [1, 3], [2]] } },
   ],
   random: (rng) => ({ lists: Array.from({ length: randInt(rng, 2, 3) }, () => randArr(rng, 0, 4, 1, 9).sort((x, y) => x - y)) }),
   format: (i) => i.lists.map((l) => l.join(',')).join(' | '),
@@ -172,25 +172,25 @@ export const mergeK: AlgoDef<{ lists: number[][] }> = {
     const h = new MinHeap(); // value * 10 + list index
     const out: number[] = [];
     const view = (marks: Record<number, Mark>[] = []) => [
-      ...lists.map((l, i) => arrP(l, { ...Object.fromEntries(l.map((_, j) => [j, j < pos[i] ? 'dim' : 'visited'])), ...(marks[i] ?? {}) } as Record<number, Mark>, pos[i] < l.length ? [{ name: 'front', index: pos[i] }] : [], `List ${i}`)),
-      itemsP('Min-heap: one front per list (value from list)', [...h.a].map((e) => `${Math.floor(e / 10)} (L${e % 10})`)),
-      itemsP('Merged output', out, 'queue'),
+      ...lists.map((l, i) => arrP(l, { ...Object.fromEntries(l.map((_, j) => [j, j < pos[i] ? 'dim' : 'visited'])), ...(marks[i] ?? {}) } as Record<number, Mark>, pos[i] < l.length ? [{ name: 'next up', index: pos[i] }] : [], `List ${i + 1} (dim = already used)`)),
+      itemsP('Contenders: the next number from each list (number and which list)', [...h.a].map((e) => `${Math.floor(e / 10)} (list ${(e % 10) + 1})`)),
+      itemsP('Merged result so far', out, 'queue'),
     ];
     lists.forEach((l, i) => { if (l.length) { h.push(l[0] * 10 + i); pos[i] = 0; rec.write(); } else pos[i] = 0; });
-    rec.frame({ line: 'init', note: 'Only the first value of each list can be the overall smallest, so just those go into the heap.', panels: view(), vars: { size: h.a.length } });
+    rec.frame({ line: 'init', note: 'The smallest number overall must be the first number of some list. So only those first numbers compete; no need to look deeper into any list.', panels: view(), vars: { size: h.a.length } });
     while (h.a.length) {
       const e = h.pop();
       const v = Math.floor(e / 10), i = e % 10;
       out.push(v); rec.compare(h.a.length + 1);
       const j = pos[i];
-      rec.frame({ line: 'pop', note: `The smallest front value is ${v}, from list ${i}. Nothing smaller is left anywhere, so it is next in the answer.`, panels: view([...lists.map((): Record<number, Mark> => ({})).map((m, x) => (x === i ? { [j]: 'found' as Mark } : m))]), vars: { v, list: i } });
+      rec.frame({ line: 'pop', note: `${v} is the smallest of the contenders, and it comes from list ${i + 1}. Nothing left anywhere is smaller, so it goes next in the result.`, panels: view([...lists.map((): Record<number, Mark> => ({})).map((m, x) => (x === i ? { [j]: 'found' as Mark } : m))]), vars: { v, list: i } });
       pos[i]++;
       if (pos[i] < lists[i].length) {
         h.push(lists[i][pos[i]] * 10 + i); rec.write();
-        rec.frame({ line: 'push', note: `List ${i} has a new front value, ${lists[i][pos[i]]}, so it joins the heap.`, panels: view(), vars: { list: i, pushed: lists[i][pos[i]] } });
-      } else rec.frame({ line: 'push', note: `List ${i} has run out, so nothing new joins.`, panels: view(), vars: { list: i } });
+        rec.frame({ line: 'push', note: `List ${i + 1} has a new next number, ${lists[i][pos[i]]}, so it joins the contenders.`, panels: view(), vars: { list: i, pushed: lists[i][pos[i]] } });
+      } else rec.frame({ line: 'push', note: `List ${i + 1} has run out, so nobody replaces it.`, panels: view(), vars: { list: i } });
     }
-    rec.frame({ line: 'done', note: `All lists are used up: ${out.length} values merged in order, while the heap never held more than one entry per list.`, panels: view(), vars: { size: out.length } });
+    rec.frame({ line: 'done', note: `Takeaway: ${out.length} numbers from ${lists.length} lists merged in order. At most ${lists.length} contenders were ever compared at once, never the whole pile.`, panels: view(), vars: { size: out.length } });
     return out;
   },
   reference({ lists }) { return lists.flat().sort((x, y) => x - y); },
@@ -199,6 +199,7 @@ export const mergeK: AlgoDef<{ lists: number[][] }> = {
 // ---------- Median of a stream ----------
 export const medianStream: AlgoDef<{ a: number[] }> = {
   id: 'heap-median-stream',
+  layout: 'columns',
   title: 'Median of a Data Stream (Two Heaps)',
   summary: 'Keep the smaller half in a max-heap and the larger half in a min-heap, balanced in size; the median is at the tops.',
   intuition: 'The median only depends on the middle one or two values. If the lower half sits in a max-heap and the upper half in a min-heap, the two tops are exactly those middle values, and each new number is placed with O(log n) work.',
@@ -219,10 +220,9 @@ export const medianStream: AlgoDef<{ a: number[] }> = {
     { key: 'done', text: 'return medians;' },
   ],
   presets: [
-    { label: 'Classic', input: { a: [5, 15, 1, 3] } },
-    { label: 'Ascending', input: { a: [1, 2, 3, 4, 5] } },
-    { label: 'Descending', input: { a: [9, 7, 5, 3] } },
-    { label: 'Single', input: { a: [4] } },
+    { label: 'What if the numbers arrive in a mixed order?', input: { a: [5, 15, 1, 3] } },
+    { label: 'What if each new number is bigger than the last?', input: { a: [1, 2, 3, 4, 5] } },
+    { label: 'What if each new number is smaller than the last?', input: { a: [9, 7, 5, 3] } },
   ],
   random: (rng) => ({ a: randArr(rng, 1, 9, 1, 20) }),
   format: (i) => fmt(i.a),
@@ -232,25 +232,25 @@ export const medianStream: AlgoDef<{ a: number[] }> = {
     const high = new MinHeap();
     const meds: number[] = [];
     const view = (i: number) => [
-      arrP(a, { ...Object.fromEntries(Array.from({ length: i }, (_, x) => [x, 'dim' as Mark])), [i]: 'active' }, [{ name: 'x', index: i }], 'Stream'),
-      itemsP('Low half (max-heap), largest first', [...low.a].map((v) => -v).sort((x, y) => y - x)),
-      itemsP('High half (min-heap), smallest first', [...high.a].sort((x, y) => x - y)),
-      itemsP('Medians so far', meds, 'queue'),
+      itemsP('Smaller half (biggest is shown first)', [...low.a].map((v) => -v).sort((x, y) => y - x)),
+      itemsP('Bigger half (smallest is shown first)', [...high.a].sort((x, y) => x - y)),
+      arrP(a, { ...Object.fromEntries(Array.from({ length: i }, (_, x) => [x, 'dim' as Mark])), [i]: 'active' }, [{ name: 'new number', index: i }], 'The numbers arriving one by one'),
+      itemsP('Median after each number', meds, 'queue'),
     ];
     for (let i = 0; i < a.length; i++) {
       const x = a[i];
       low.push(-x); high.push(-low.pop()); rec.write(2);
-      rec.frame({ line: 'add', note: `Put ${x} in the lower half, then pass that half's biggest over to the upper half. This way nothing in the lower half is ever bigger than anything in the upper half.`, panels: view(i), vars: { x } });
+      rec.frame({ line: 'add', note: `${x} arrives. It goes into the smaller half, then that half's biggest number is passed to the bigger half. That way nothing in the smaller half can ever exceed anything in the bigger half.`, panels: view(i), vars: { x } });
       if (high.a.length > low.a.length) {
         low.push(-high.pop()); rec.write(2);
-        rec.frame({ line: 'balance', note: 'The upper half got too big. Move its smallest back so the halves stay the same size (or lower is one bigger).', panels: view(i), vars: { low: low.a.length, high: high.a.length } });
+        rec.frame({ line: 'balance', note: 'The bigger half now has too many. Move its smallest number back so the two halves stay equal in size (or the smaller half has one extra).', panels: view(i), vars: { low: low.a.length, high: high.a.length } });
       }
       const lt = -low.a[0];
       const m = low.a.length > high.a.length ? lt : (lt + high.a[0]) / 2;
       meds.push(m);
-      rec.frame({ line: 'median', note: low.a.length > high.a.length ? `Odd count: the middle value is the biggest of the lower half, ${m}.` : `Even count: the middle sits between the two halves, so the median is the average of their edges (${lt} and ${high.a[0]}) = ${m}.`, panels: view(i), vars: { median: m } });
+      rec.frame({ line: 'median', note: low.a.length > high.a.length ? `With an odd count there is one middle number: the top of the smaller half, ${m}.` : `With an even count the middle falls between the halves, so the median is the average of the two numbers at their edges, ${lt} and ${high.a[0]}: ${m}.`, panels: view(i), vars: { median: m } });
     }
-    rec.frame({ line: 'done', note: 'After every new number we knew the median instantly, without ever sorting everything again.', panels: view(a.length - 1), vars: {} });
+    rec.frame({ line: 'done', note: `Takeaway: after each of the ${a.length} numbers the median was read straight off the two halves' edges. Nothing was ever re-sorted.`, panels: view(a.length - 1), vars: {} });
     return meds;
   },
   reference({ a }) { return a.map((_, i) => { const s = a.slice(0, i + 1).sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }); },

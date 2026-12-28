@@ -4,6 +4,7 @@ import { arrP, itemsP } from './viz';
 
 export const taskScheduler: AlgoDef<{ tasks: string; n: number }> = {
   id: 'heap-task-scheduler',
+  layout: 'columns',
   title: 'Task Scheduler (cooldown)',
   summary: 'Each time unit, run the task with the most remaining copies that is not cooling down; a max-heap picks it and a cooldown queue holds tasks until they may run again. Idle slots appear only when nothing is ready.',
   intuition: 'The most frequent task is the bottleneck: its copies must be spaced n units apart, and everything else can be tucked into the gaps. Greedily running the task with the largest remaining count keeps the bottleneck from being stranded at the end with long idle waits.',
@@ -24,10 +25,10 @@ export const taskScheduler: AlgoDef<{ tasks: string; n: number }> = {
     { key: 'done', text: 'return t;   // when heap and cool are both empty' },
   ],
   presets: [
-    { label: 'AAABBB, n = 2', input: { tasks: 'AAABBB', n: 2 } },
-    { label: 'n = 0 (no idle)', input: { tasks: 'AAABBB', n: 0 } },
-    { label: 'AAAAAABCDEFG, n = 2', input: { tasks: 'AAAAAABCDEFG', n: 2 } },
-    { label: 'Single task type', input: { tasks: 'AAA', n: 2 } },
+    { label: 'What if the same task needs a 2-step rest?', input: { tasks: 'AAABBB', n: 2 } },
+    { label: 'What if there is no rest needed?', input: { tasks: 'AAABBB', n: 0 } },
+    { label: 'What if one task dominates the list?', input: { tasks: 'AAAAAABCDEFG', n: 2 } },
+    { label: 'What if there is only one kind of task?', input: { tasks: 'AAA', n: 2 } },
   ],
   random: (rng) => ({ tasks: Array.from({ length: randInt(rng, 1, 8) }, () => 'ABCD'[randInt(rng, 0, 3)]).join(''), n: randInt(rng, 0, 3) }),
   format: (i) => `${i.tasks} | n=${i.n}`,
@@ -40,19 +41,19 @@ export const taskScheduler: AlgoDef<{ tasks: string; n: number }> = {
     const slots: string[] = [];
     const sortHeap = () => heap.sort((x, y) => y.c - x.c || x.k.localeCompare(y.k));
     const view = (hi: Mark = 'active') => [
-      arrP(slots, slots.length ? { [slots.length - 1]: hi } : {}, [], 'Timeline (one slot per time unit; - is idle)'),
-      itemsP('Max-heap: ready tasks as letter:remaining (top first)', heap.map((x) => `${x.k}:${x.c}`), 'queue'),
-      itemsP(`Cooldown queue: letter:remaining, ready at time (gap n = ${n})`, cool.map((x) => `${x.k}:${x.c}@${x.ready}`), 'queue'),
+      arrP(slots, slots.length ? { [slots.length - 1]: hi } : {}, [], 'Schedule so far (one box per time unit, - means idle)'),
+      itemsP('Ready to run (task:copies left, most copies first)', heap.map((x) => `${x.k}:${x.c}`), 'queue'),
+      itemsP(`Resting (task:copies left @ time it may run again; rest = ${n})`, cool.map((x) => `${x.k}:${x.c}@${x.ready}`), 'queue'),
     ];
     sortHeap();
-    rec.frame({ line: 'release', note: `Count each task type. The most frequent one (${heap[0].k} x${heap[0].c}) is the bottleneck. Each unit we run the ready task with the most copies left.`, panels: view(), vars: { t: 0, n } });
+    rec.frame({ line: 'release', note: `The most frequent task (${heap[0].k}, ${heap[0].c} copies) is the bottleneck, since its copies need spacing out. Each time unit we run the ready task with the most copies left, so the bottleneck is never left stranded at the end.`, panels: view(), vars: { t: 0, n } });
     let t = 0;
     while (heap.length || cool.length) {
       t++;
       let released = 0;
       while (cool.length && cool[0].ready <= t) { const x = cool.shift()!; heap.push({ k: x.k, c: x.c }); released++; }
       sortHeap();
-      if (released) rec.frame({ line: 'release', note: `Time ${t}: ${released} task type${released > 1 ? 's' : ''} finished cooling and returned to the heap.`, panels: view(), vars: { t } });
+      if (released) rec.frame({ line: 'release', note: `Time ${t}: ${released} task${released > 1 ? 's have' : ' has'} finished resting and can run again.`, panels: view(), vars: { t } });
       rec.compare();
       if (heap.length) {
         const x = heap.shift()!;
@@ -60,13 +61,13 @@ export const taskScheduler: AlgoDef<{ tasks: string; n: number }> = {
         x.c--;
         if (x.c > 0) cool.push({ k: x.k, c: x.c, ready: t + n + 1 });
         rec.write();
-        rec.frame({ line: 'run', note: `Time ${t}: run ${x.k} (it had the most copies left). ${x.c > 0 ? `It cools down until time ${t + n + 1}, which leaves ${n} unit${n === 1 ? '' : 's'} between two ${x.k}s.` : `${x.k} is finished.`}`, panels: view('found'), vars: { t, ran: x.k } });
+        rec.frame({ line: 'run', note: `Time ${t}: run ${x.k}, the ready task with the most copies left. ${x.c > 0 ? `It must now rest until time ${t + n + 1}, leaving ${n} unit${n === 1 ? '' : 's'} before the next ${x.k}.` : `${x.k} is finished.`}`, panels: view('found'), vars: { t, ran: x.k } });
       } else {
         slots.push('-');
-        rec.frame({ line: 'idle', note: `Time ${t}: the heap is empty but tasks are still cooling, so the CPU idles. Idle time appears only when too few distinct tasks exist to fill the gaps.`, panels: view('dim'), vars: { t } });
+        rec.frame({ line: 'idle', note: `Time ${t}: nothing is ready and everything left is resting, so the machine sits idle. Idle time appears only when there are too few different tasks to fill the gaps.`, panels: view('dim'), vars: { t } });
       }
     }
-    rec.frame({ line: 'done', note: `Heap and cooldown queue are both empty: the schedule needs ${t} time units.`, panels: view('done'), vars: { total: t } });
+    rec.frame({ line: 'done', note: `Takeaway: ${tasks.length} task${tasks.length === 1 ? '' : 's'} take ${t} time units, of which ${slots.filter((x) => x === '-').length} ${slots.filter((x) => x === '-').length === 1 ? 'was' : 'were'} idle.`, panels: view('done'), vars: { total: t } });
     return t;
   },
   reference({ tasks, n }) {

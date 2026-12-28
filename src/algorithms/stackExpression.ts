@@ -8,6 +8,7 @@ const tokenize = (s: string) => s.match(/\d+|[-+*/()]/g) ?? [];
 
 export const stackExpression: AlgoDef<In> = {
   id: 'stack-expression',
+  layout: 'columns',
   title: 'Expression Evaluation (two stacks)',
   summary: 'Evaluate an infix expression with one stack for numbers and one for operators, applying higher-precedence operators first.',
   intuition: 'An operator can only be applied once you know its right operand is finished. So hold it on a stack, and apply it when a lower-or-equal precedence operator (or a closing parenthesis, or the end) arrives. Parentheses simply act as a barrier on the operator stack.',
@@ -30,10 +31,9 @@ export const stackExpression: AlgoDef<In> = {
     { key: 'done', text: 'while (ops.length) applyTop(); return nums[0];' },
   ],
   presets: [
-    { label: 'Precedence', input: { expr: '2+3*4' } },
-    { label: 'Parentheses', input: { expr: '(2+3)*4' } },
-    { label: 'Left-associative', input: { expr: '8-3-2' } },
-    { label: 'Truncating division', input: { expr: '7/2*3-10' } },
+    { label: 'What if multiply must beat add (2+3*4)?', input: { expr: '2+3*4' } },
+    { label: 'What if brackets change the order?', input: { expr: '(2+3)*4' } },
+    { label: 'What if the same operator repeats (8-3-2)?', input: { expr: '8-3-2' } },
   ],
   random(rng) {
     const n = randInt(rng, 2, 4); let s = '';
@@ -47,36 +47,36 @@ export const stackExpression: AlgoDef<In> = {
     const toks = tokenize(expr);
     const nums: number[] = []; const ops: string[] = [];
     const view = (i: number, m: Mark = 'active') => [
-      { kind: 'array' as const, title: 'Tokens', items: [...toks], marks: i < toks.length ? { [i]: m } : {}, pointers: i < toks.length ? [{ name: 'i', index: i }] : [] },
-      { kind: 'items' as const, title: 'Numbers (top on the right)', variant: 'stack' as const, items: [...nums] },
-      { kind: 'items' as const, title: 'Operators (top on the right)', variant: 'stack' as const, items: [...ops] },
+      { kind: 'items' as const, title: 'Numbers ready to use (newest on the right)', variant: 'stack' as const, items: [...nums] },
+      { kind: 'items' as const, title: 'Operators waiting for their right side', variant: 'stack' as const, items: [...ops] },
+      { kind: 'array' as const, title: 'The expression, piece by piece', items: [...toks], marks: i < toks.length ? { [i]: m } : {}, pointers: i < toks.length ? [{ name: 'now reading', index: i }] : [] },
     ];
     const applyTop = (i: number) => {
       const op = ops.pop()!; const b = nums.pop()!; const a = nums.pop()!;
       const v = apply(a, op, b); nums.push(v); rec.write(); rec.compare();
-      rec.frame({ line: 'apply', note: `Apply ${a} ${op} ${b} = ${v}. The right operand is popped first, so the order is a op b.`, panels: view(i, 'swap'), vars: { a, op, b, result: v } });
+      rec.frame({ line: 'apply', note: `Work out ${a} ${op} ${b} = ${v}. Its right side is complete, so it is safe to calculate now.`, panels: view(i, 'swap'), vars: { a, op, b, result: v } });
     };
-    rec.frame({ line: 'num', note: `Evaluate "${expr}" using a stack of numbers and a stack of pending operators.`, panels: view(0, 'dim'), vars: {} });
+    rec.frame({ line: 'num', note: `To evaluate "${expr}" we keep numbers in one pile and operators that are still waiting in another. An operator waits until we know nothing stronger is about to claim its right-hand number.`, panels: view(0, 'dim'), vars: {} });
     for (let i = 0; i < toks.length; i++) {
       const t = toks[i];
-      if (/\d/.test(t)) { nums.push(Number(t)); rec.frame({ line: 'num', note: `${t} is a number: push it on the number stack.`, panels: view(i), vars: { token: t } }); }
-      else if (t === '(') { ops.push(t); rec.frame({ line: 'open', note: 'Open parenthesis: push it as a barrier. Operators below it must wait.', panels: view(i), vars: { token: t } }); }
+      if (/\d/.test(t)) { nums.push(Number(t)); rec.frame({ line: 'num', note: `${t} is a number, so it goes on the numbers pile.`, panels: view(i), vars: { token: t } }); }
+      else if (t === '(') { ops.push(t); rec.frame({ line: 'open', note: 'An opening bracket acts as a wall: operators beneath it must wait until the bracket closes.', panels: view(i), vars: { token: t } }); }
       else if (t === ')') {
-        rec.frame({ line: 'close', note: 'Close parenthesis: apply everything back to the matching "(".', panels: view(i), vars: { token: t } });
+        rec.frame({ line: 'close', note: 'A closing bracket means the group is complete, so calculate everything back to the opening bracket.', panels: view(i), vars: { token: t } });
         while (ops[ops.length - 1] !== '(') applyTop(i);
         ops.pop();
-        rec.frame({ line: 'close', note: 'Discard the "(". The group is now a single number.', panels: view(i), vars: { token: t } });
+        rec.frame({ line: 'close', note: 'Remove the opening bracket. The whole group is now a single number.', panels: view(i), vars: { token: t } });
       } else {
         while (ops.length && ops[ops.length - 1] !== '(' && PREC[ops[ops.length - 1]] >= PREC[t]) {
-          rec.frame({ line: 'op', note: `Stacked '${ops[ops.length - 1]}' binds at least as tightly as '${t}', so it must be applied before '${t}'.`, panels: view(i), vars: { token: t } });
+          rec.frame({ line: 'op', note: `The waiting '${ops[ops.length - 1]}' is at least as strong as the new '${t}', so it must be calculated first.`, panels: view(i), vars: { token: t } });
           applyTop(i);
         }
         ops.push(t);
-        rec.frame({ line: 'op', note: `Push '${t}'. It waits until its right operand is complete.`, panels: view(i), vars: { token: t } });
+        rec.frame({ line: 'op', note: `'${t}' joins the waiting operators until its right side is complete.`, panels: view(i), vars: { token: t } });
       }
     }
     while (ops.length) applyTop(toks.length);
-    rec.frame({ line: 'done', note: `All operators applied. The answer is ${nums[0]}.`, panels: view(toks.length), vars: { result: nums[0] } });
+    rec.frame({ line: 'done', note: `Takeaway: the answer is ${nums[0]}. Each of the ${toks.length} pieces was handled once, and stronger operators were always calculated before weaker ones.`, panels: view(toks.length), vars: { result: nums[0] } });
     return nums[0];
   },
   reference({ expr }) {
