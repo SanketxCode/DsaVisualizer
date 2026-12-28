@@ -21,9 +21,10 @@ const dirAdj = (nodes: GraphNode[], es: Pair[]) => {
 interface DIn { n: number; edges: Pair[]; start: string }
 export const dfs: AlgoDef<DIn> = {
   id: 'graph-dfs',
+  layout: 'columns',
   title: 'Depth-First Search',
   summary: 'Go as deep as possible along one path, then backtrack. Uses recursion (the call stack) and a visited set.',
-  intuition: 'Follow an unvisited neighbour as far as you can. When a node has no unvisited neighbours left, return to the caller, which continues with its next neighbour. This explores one branch fully before starting another.',
+  intuition: 'Like exploring a maze: keep walking down one corridor until it dead-ends, then back up to the last junction and try the next corridor. The stack remembers the way back, and last-in first-out is why we finish one branch before starting another.',
   invariant: 'Every node on the call stack is "in progress" and every node off it that has been visited is completely explored.',
   traps: [
     'Mark visited when you first enter a node. Marking on exit lets cycles recurse forever.',
@@ -46,6 +47,7 @@ export const dfs: AlgoDef<DIn> = {
     { label: 'Branching tree', input: { n: 7, start: 'A', edges: [['A', 'B'], ['A', 'C'], ['B', 'D'], ['B', 'E'], ['C', 'F'], ['C', 'G']] } },
     { label: 'With a cycle', input: { n: 5, start: 'A', edges: [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D'], ['D', 'E']] } },
     { label: 'Disconnected', input: { n: 6, start: 'A', edges: [['A', 'B'], ['B', 'C'], ['D', 'E']] } },
+    { label: 'One long corridor', input: { n: 6, start: 'A', edges: [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'E'], ['E', 'F']] } },
   ],
   random: (rng) => { const n = rint(rng, 2, 8); return { n, start: 'A', edges: pairs(randEdges(rng, n, { extra: 2, connected: rng() < 0.6 })) }; },
   format: (i) => `start ${i.start}; ${fmt(i.edges, '-')}`,
@@ -61,24 +63,24 @@ export const dfs: AlgoDef<DIn> = {
       if (stack.length) nm[stack[stack.length - 1]] = 'active';
       const labels: Record<string, string> = {}; order.forEach((v, i) => { labels[v] = String(i + 1); });
       return [graphPanel(nodes, edges, nm, em, labels),
-        { kind: 'items' as const, title: 'Call stack (top on the right)', variant: 'stack' as const, items: [...stack] },
+        { kind: 'items' as const, title: 'Path back (top is where we are)', variant: 'stack' as const, items: [...stack] },
         { kind: 'items' as const, title: 'Visit order', variant: 'set' as const, items: [...order] }];
     };
     const go = (u: string) => {
       visited.add(u); order.push(u); stack.push(u); rec.write();
-      rec.frame({ line: 'enter', note: `Enter ${u}: mark it visited (visit number ${order.length}) and push it on the call stack.`, panels: view(), vars: { u } });
+      rec.frame({ line: 'enter', note: `Arrive at ${u} (visit number ${order.length}). It goes on top of the path, so we always know the way back.`, panels: view(), vars: { u } });
       for (const v of adj[u]) {
         rec.compare();
         const em: Record<string, Mark> = { [`${u}-${v}`]: 'active' };
-        if (visited.has(v)) { rec.frame({ line: 'seen', note: `${v} is already visited, so skip it (this avoids looping on cycles).`, panels: view(em), vars: { u, v } }); continue; }
-        rec.frame({ line: 'rec', note: `${v} is new: go deeper into it before trying ${u}'s other neighbours.`, panels: view(em), vars: { u, v } });
+        if (visited.has(v)) { rec.frame({ line: 'seen', note: `${v} has been visited already, so we do not walk into it again. This is what stops us circling a loop forever.`, panels: view(em), vars: { u, v } }); continue; }
+        rec.frame({ line: 'rec', note: `${v} is new, so we go deeper into it right away and leave ${u}'s other neighbours for later.`, panels: view(em), vars: { u, v } });
         go(v);
       }
       stack.pop(); finished.add(u);
-      rec.frame({ line: 'exit', note: `${u} has no unvisited neighbours left. Backtrack to ${stack.length ? stack[stack.length - 1] : 'the caller'}.`, panels: view(), vars: { u } });
+      rec.frame({ line: 'exit', note: `Dead end: ${u} has nothing new left. We step back to ${stack.length ? stack[stack.length - 1] : 'the start, so the search is over'} and try its next option.`, panels: view(), vars: { u } });
     };
     go(input.start);
-    rec.frame({ line: 'done', note: `DFS finished. Reachable nodes in visit order: ${order.join(', ')}.`, panels: view(), vars: {} });
+    rec.frame({ line: 'done', note: `Done. We reached ${order.length} of ${input.n} nodes, going deep first: ${order.join(', ')}.${order.length < input.n ? ' The others are in a separate piece of the graph.' : ''}`, panels: view(), vars: {} });
     return order;
   },
   reference(input) {
@@ -102,9 +104,10 @@ function hasDirectedCycle(n: number, es: Pair[]) {
 interface TIn { n: number; edges: Pair[] }
 export const topoKahn: AlgoDef<TIn> = {
   id: 'graph-topo-kahn',
+  layout: 'columns',
   title: 'Topological Sort (Kahn)',
   summary: 'Repeatedly remove a node with in-degree 0, lowering its neighbours in-degrees. If you cannot remove them all there is a cycle.',
-  intuition: 'A node with no remaining prerequisites can safely go first. Removing it frees up the nodes that waited on it. If nodes remain but all still have prerequisites, they wait on each other in a cycle.',
+  intuition: 'Think of course prerequisites. A course with nothing left to wait for can be taken now; taking it frees the courses that were waiting on it. If courses remain but each one is still waiting on another, they wait on each other in a circle and no order exists.',
   invariant: 'The queue holds exactly the unprocessed nodes whose prerequisites have all been processed (in-degree 0).',
   traps: [
     'If the output has fewer than V nodes, the graph has a cycle: there is no valid order.',
@@ -153,25 +156,25 @@ export const topoKahn: AlgoDef<TIn> = {
       if (cur) nm[cur] = 'active';
       const labels: Record<string, string> = {}; for (const v of ids) if (!order.includes(v)) labels[v] = `in ${indeg[v]}`;
       return [graphPanel(nodes, edges, nm, em, labels),
-        { kind: 'table' as const, title: 'In-degree', rowLabels: ['in'], colLabels: ids, cells: [ids.map((v) => indeg[v])] },
-        { kind: 'items' as const, title: 'Queue (in-degree 0)', variant: 'queue' as const, items: [...queue] },
-        { kind: 'items' as const, title: 'Order so far', variant: 'set' as const, items: [...order] }];
+        { kind: 'table' as const, title: 'Prerequisites still waiting on', rowLabels: ['in'], colLabels: ids, cells: [ids.map((v) => indeg[v])] },
+        { kind: 'items' as const, title: 'Ready now (nothing left to wait for)', variant: 'queue' as const, items: [...queue] },
+        { kind: 'items' as const, title: 'Order decided so far', variant: 'set' as const, items: [...order] }];
     };
-    rec.frame({ line: 'init', note: `Count in-degrees. Nodes with no prerequisites (${queue.join(', ') || 'none'}) go in the queue.`, panels: view(null), vars: { queued: queue.length } });
+    rec.frame({ line: 'init', note: `First count how many prerequisites each node is waiting on. Ones waiting on nothing (${queue.join(', ') || 'none'}) are ready right away.`, panels: view(null), vars: { queued: queue.length } });
     while (queue.length) {
       const u = queue.shift()!; order.push(u); rec.write();
-      rec.frame({ line: 'pop', note: `Take ${u}: it has no remaining prerequisites, so append it to the order.`, panels: view(u), vars: { u } });
+      rec.frame({ line: 'pop', note: `${u} is ready, so it goes next in the order. Nothing it depended on is left undone.`, panels: view(u), vars: { u } });
       for (const v of adj[u]) {
         indeg[v]--; rec.compare();
         const em: Record<string, Mark> = { [`${u}-${v}`]: 'active' };
-        rec.frame({ line: 'dec', note: `Edge ${u} to ${v}: ${u} is placed, so ${v} needs one fewer prerequisite (in-degree now ${indeg[v]}).`, panels: view(u, em), vars: { u, v, indeg: indeg[v] } });
-        if (indeg[v] === 0) { queue.push(v); rec.frame({ line: 'push', note: `${v} now has in-degree 0, so it is ready. Add it to the queue.`, panels: view(u, em), vars: { v } }); }
+        rec.frame({ line: 'dec', note: `${u} is done, so ${v} has one less thing to wait for (${indeg[v]} left).`, panels: view(u, em), vars: { u, v, indeg: indeg[v] } });
+        if (indeg[v] === 0) { queue.push(v); rec.frame({ line: 'push', note: `${v} is not waiting on anything now, so it becomes ready.`, panels: view(u, em), vars: { v } }); }
       }
     }
     if (order.length === input.n) {
-      rec.frame({ line: 'ok', note: `All ${input.n} nodes were placed: a valid topological order exists.`, panels: view(null), vars: { placed: order.length } });
+      rec.frame({ line: 'ok', note: `All ${input.n} nodes got a place, so a valid order exists: every node comes after what it depends on.`, panels: view(null), vars: { placed: order.length } });
     } else {
-      rec.frame({ line: 'cycle', note: `Queue empty but only ${order.length} of ${input.n} nodes were placed. The rest all wait on each other: there is a cycle.`, panels: view(null), vars: { placed: order.length } });
+      rec.frame({ line: 'cycle', note: `Nothing is ready, yet only ${order.length} of ${input.n} nodes are placed. The rest wait on each other in a circle, so no valid order exists.`, panels: view(null), vars: { placed: order.length } });
     }
     return { acyclic: order.length === input.n, orderValid: order.length === input.n && validOrder(order, input.edges) };
   },
@@ -232,29 +235,29 @@ export const cycle: AlgoDef<CIn> = {
     const view = (em: Record<string, Mark> = {}, extra: Record<string, Mark> = {}) => {
       const nm: Record<string, Mark> = {};
       for (const v of ids) if (color[v] === 1) nm[v] = 'active'; else if (color[v] === 2) nm[v] = 'done';
-      return [graphPanel(nodes, edges, { ...nm, ...extra }, em), { kind: 'items' as const, title: 'Current path (grey nodes)', variant: 'stack' as const, items: [...path] }];
+      return [graphPanel(nodes, edges, { ...nm, ...extra }, em), { kind: 'items' as const, title: 'Path we are on right now', variant: 'stack' as const, items: [...path] }];
     };
     const go = (u: string, parent: string | null): boolean => {
       color[u] = 1; path.push(u); rec.write();
-      rec.frame({ line: 'enter', note: `Enter ${u} and colour it grey: it is on the current path.`, panels: view(), vars: { u, parent } });
+      rec.frame({ line: 'enter', note: `Step onto ${u}. It is on our current path (grey) until we finish exploring from it.`, panels: view(), vars: { u, parent } });
       for (const v of adj[u]) {
         rec.compare();
         const em: Record<string, Mark> = { [`${u}-${v}`]: 'active' };
-        if (!input.directed && v === parent) { rec.frame({ line: 'par', note: `${v} is the node we came from. In an undirected graph that edge is not a cycle, skip it.`, panels: view(em), vars: { u, v } }); continue; }
+        if (!input.directed && v === parent) { rec.frame({ line: 'par', note: `${v} is just where we came from. Walking back along the same road is not a loop, so we skip it.`, panels: view(em), vars: { u, v } }); continue; }
         if (color[v] === 1 || (!input.directed && color[v] === 2)) {
-          rec.frame({ line: 'hit', note: input.directed ? `${v} is grey: it is on the current path, so ${u} to ${v} closes a cycle.` : `${v} is already visited and is not the parent, so two routes meet: a cycle.`, panels: view(em, { [v]: 'swap' }), vars: { u, v } });
+          rec.frame({ line: 'hit', note: input.directed ? `${v} is already on our current path, so this road leads back to where we are still walking: a loop (cycle).` : `${v} was reached already by another road, so two different routes meet: that is a loop (cycle).`, panels: view(em, { [v]: 'swap' }), vars: { u, v } });
           return true;
         }
-        if (color[v] === 2) { rec.frame({ line: 'hit', note: `${v} is black (fully explored earlier), so it cannot lead back to the current path. Not a cycle.`, panels: view(em), vars: { u, v } }); continue; }
-        rec.frame({ line: 'rec', note: `${v} is unvisited (white). Recurse into it.`, panels: view(em), vars: { u, v } });
+        if (color[v] === 2) { rec.frame({ line: 'hit', note: `${v} was fully explored earlier and does not lead back to our path, so no loop here.`, panels: view(em), vars: { u, v } }); continue; }
+        rec.frame({ line: 'rec', note: `${v} is new, so we explore from it.`, panels: view(em), vars: { u, v } });
         if (go(v, u)) return true;
       }
       color[u] = 2; path.pop();
-      rec.frame({ line: 'exit', note: `${u} fully explored: colour it black and pop it from the path.`, panels: view(), vars: { u } });
+      rec.frame({ line: 'exit', note: `Everything from ${u} is explored with no loop, so it leaves the path (black).`, panels: view(), vars: { u } });
       return false;
     };
     for (const v of ids) if (color[v] === 0 && go(v, null)) return true;
-    rec.frame({ line: 'none', note: 'Every node is black and no edge closed a cycle: the graph is acyclic.', panels: view(), vars: {} });
+    rec.frame({ line: 'none', note: 'Every node is explored and no road led back onto the path, so there is no cycle.', panels: view(), vars: {} });
     return false;
   },
   reference: refCycle,

@@ -20,9 +20,10 @@ function adjacency(i: In): Record<string, string[]> {
 
 export const bfs: AlgoDef<In> = {
   id: 'graph-bfs',
+  layout: 'columns',
   title: 'Breadth-First Search',
   summary: 'Explore a graph level by level using a queue; the first time you reach a node is by a shortest path (in edges).',
-  intuition: 'A queue makes you finish everything at distance d before anything at distance d + 1, so the first visit to a node is always along a shortest route.',
+  intuition: 'Think of ripples in a pond. The waiting line (a queue) is first-in first-out, so everything 1 step away is handled before anything 2 steps away. That is why the first time you reach a node is always by a shortest route.',
   invariant: 'The queue holds nodes in non-decreasing distance order, and every node in it already has its final distance.',
   traps: [
     'Mark a node visited when you enqueue it, not when you dequeue it, or it can be queued many times.',
@@ -46,6 +47,7 @@ export const bfs: AlgoDef<In> = {
   presets: [
     { label: 'Tree-like graph', input: { nodes: A, edges: [['A', 'B'], ['A', 'C'], ['B', 'D'], ['B', 'E'], ['C', 'F'], ['C', 'G']], start: 'A' } },
     { label: 'With a cycle', input: { nodes: B, edges: [['S', 'P'], ['S', 'Q'], ['P', 'R'], ['Q', 'R'], ['R', 'T'], ['P', 'U']], start: 'S' } },
+    { label: 'Long way vs short cut', input: { nodes: A, edges: [['A', 'B'], ['B', 'D'], ['D', 'E'], ['E', 'F'], ['A', 'C'], ['C', 'F']], start: 'A' } },
     { label: 'Disconnected', input: { nodes: A, edges: [['A', 'B'], ['B', 'D'], ['C', 'F'], ['F', 'G']], start: 'A' } },
   ],
   random: (rng) => {
@@ -73,31 +75,31 @@ export const bfs: AlgoDef<In> = {
       for (const [k, d] of Object.entries(dist)) labels[k] = String(d);
       return [
         { kind: 'graph' as const, nodes: input.nodes, edges, nodeMarks, edgeMarks, labels },
-        { kind: 'items' as const, title: 'Queue (front on the left)', variant: 'queue' as const, items: [...queue] },
-        { kind: 'items' as const, title: 'Visited order', variant: 'set' as const, items: [...order] },
+        { kind: 'items' as const, title: 'Waiting to visit (front is next)', variant: 'queue' as const, items: [...queue] },
+        { kind: 'items' as const, title: 'Finished, in order', variant: 'set' as const, items: [...order] },
       ];
     };
-    rec.frame({ line: 'init', note: `Start at ${input.start}: distance 0, and put it in the queue.`, panels: view(null), vars: { start: input.start } });
+    rec.frame({ line: 'init', note: `We start at ${input.start}, which is 0 steps from itself. It goes into the waiting line.`, panels: view(null), vars: { start: input.start } });
     while (queue.length) {
       const u = queue.shift()!;
-      rec.frame({ line: 'pop', note: `Take ${u} from the front of the queue. Its distance is ${dist[u]}.`, panels: view(u), vars: { u, dist: dist[u] } });
+      rec.frame({ line: 'pop', note: `Take the node at the front of the line: ${u}, ${dist[u]} step${dist[u] === 1 ? '' : 's'} from the start. Everything closer has already been handled, so we now look at who ${u} can reach.`, panels: view(u), vars: { u, dist: dist[u] } });
       for (const v of adj[u]) {
         rec.compare();
         const key = `${u}-${v}`;
         const em: Record<string, Mark> = { [key]: 'active', [`${v}-${u}`]: 'active' };
         if (v in dist) {
-          rec.frame({ line: 'check', note: `${v} already has a distance (${dist[v]}), so skip it.`, panels: view(u, em), vars: { u, v } });
+          rec.frame({ line: 'check', note: `${v} was already reached (${dist[v]} step${dist[v] === 1 ? '' : 's'}) by a route at least as short, so we ignore this way in.`, panels: view(u, em), vars: { u, v } });
           continue;
         }
         dist[v] = dist[u] + 1;
         queue.push(v);
         rec.write();
-        rec.frame({ line: 'visit', note: `${v} is new: distance ${dist[u]} + 1 = ${dist[v]}. Add it to the back of the queue.`, panels: view(u, em), vars: { u, v, dist: dist[v] } });
+        rec.frame({ line: 'visit', note: `${v} is new, so it is ${dist[v]} step${dist[v] === 1 ? '' : 's'} away. It joins the back of the line, behind everything that is closer.`, panels: view(u, em), vars: { u, v, dist: dist[v] } });
       }
       order.push(u);
-      rec.frame({ line: 'end', note: `${u} is finished.`, panels: view(null), vars: { u } });
+      rec.frame({ line: 'end', note: `${u} is finished. Its neighbours are now waiting their turn.`, panels: view(null), vars: { u } });
     }
-    rec.frame({ line: 'done', note: 'The queue is empty. Every reachable node has its shortest distance.', panels: view(null), vars: {} });
+    rec.frame({ line: 'done', note: `The line is empty. ${Object.keys(dist).length} of ${input.nodes.length} nodes were reached, spread over ${Math.max(...Object.values(dist)) + 1} level${Math.max(...Object.values(dist)) ? 's' : ''}; the farthest is ${Math.max(...Object.values(dist))} step${Math.max(...Object.values(dist)) === 1 ? '' : 's'} away.${Object.keys(dist).length < input.nodes.length ? ' The rest cannot be reached at all.' : ''}`, panels: view(null), vars: {} });
     return Object.fromEntries(Object.entries(dist).sort(([a], [b]) => a.localeCompare(b)));
   },
   reference(input) {

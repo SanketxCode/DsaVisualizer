@@ -54,11 +54,11 @@ export const gridIslands: AlgoDef<{ g: number[][] }> = {
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) marks[`${r},${c}`] = g[r][c] === 0 ? 'dim' : lab[r][c] ? 'done' : 'visited';
       return [{ kind: 'grid' as const, title: `Islands counted: ${count} (labelled cells show their island number; dim = water)`, cells: g.map((row, r) => row.map((_v, c) => (g[r][c] === 0 ? '~' : lab[r][c] || 'L'))), marks: { ...marks, ...extra } }];
     };
-    rec.frame({ line: 'scan', note: 'Scan cells row by row. Water (~) is skipped. Land that has not been numbered yet (L) is unexplored.', panels: view(), vars: { islands: 0 } });
+    rec.frame({ line: 'scan', note: 'We look at every cell in turn. Water (~) is ignored. Land marked L has not been claimed by any island yet.', panels: view(), vars: { islands: 0 } });
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
       if (g[r][c] !== 1 || lab[r][c]) continue;
       count++; lab[r][c] = count;
-      rec.frame({ line: 'new', note: `Land at (${r},${c}) that no earlier flood reached, so it is a brand new island: number ${count}.`, panels: view({ [`${r},${c}`]: 'active' }), vars: { islands: count, r, c } });
+      rec.frame({ line: 'new', note: `Found land that no earlier island reached, so this is a brand new island: number ${count}. Now we spread out from here to claim all of it.`, panels: view({ [`${r},${c}`]: 'active' }), vars: { islands: count, r, c } });
       const st: [number, number][] = [[r, c]];
       while (st.length) {
         const [cr, cc] = st.pop()!;
@@ -66,11 +66,11 @@ export const gridIslands: AlgoDef<{ g: number[][] }> = {
           const nr = cr + dr, nc = cc + dc;
           if (nr < 0 || nc < 0 || nr >= R || nc >= C || g[nr][nc] !== 1 || lab[nr][nc]) continue;
           lab[nr][nc] = count; st.push([nr, nc]); rec.write();
-          rec.frame({ line: 'flood', note: `Land next to (${cr},${cc}) at (${nr},${nc}) joins island ${count}. It is marked now, when it is added to the stack, so it can never be added twice.`, panels: view({ [`${nr},${nc}`]: 'active', [`${cr},${cc}`]: 'compare' }), vars: { islands: count } });
+          rec.frame({ line: 'flood', note: `This land touches island ${count} (up, down, left or right), so it belongs to it. Claiming it now means we never count it twice.`, panels: view({ [`${nr},${nc}`]: 'active', [`${cr},${cc}`]: 'compare' }), vars: { islands: count } });
         }
       }
     }
-    rec.frame({ line: 'done', note: `Scan finished: ${count} island${count === 1 ? '' : 's'}.`, panels: view(), vars: { islands: count } });
+    rec.frame({ line: 'done', note: `Done: ${count} island${count === 1 ? '' : 's'}. Each one is a group of land cells joined up, down, left or right; diagonals do not join.`, panels: view(), vars: { islands: count } });
     return count;
   },
   reference({ g }) {
@@ -126,13 +126,13 @@ export const multiSourceBfs: AlgoDef<{ g: number[][] }> = {
     const view = (hl: Record<string, Mark> = {}) => {
       const marks: Record<string, Mark> = {};
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) marks[`${r},${c}`] = g[r][c] === 0 ? 'dim' : g[r][c] === 2 ? 'swap' : 'visited';
-      return [{ kind: 'grid' as const, title: `Minute ${minutes}. R = rotten, F = fresh, . = empty`, cells: g.map((row) => row.map((v) => (v === 2 ? 'R' : v === 1 ? 'F' : '.'))), marks: { ...marks, ...hl } }, itemsP('Queue (current frontier)', q.map(([r, c]) => `(${r},${c})`), 'queue')];
+      return [{ kind: 'grid' as const, title: `Minute ${minutes}. R = rotten, F = fresh, . = empty`, cells: g.map((row) => row.map((v) => (v === 2 ? 'R' : v === 1 ? 'F' : '.'))), marks: { ...marks, ...hl } }, itemsP('Spreading right now', q.map(([r, c]) => `(${r},${c})`), 'queue')];
     };
-    rec.frame({ line: 'init', note: `Put every rotten orange in the queue together (${q.length}) and count the fresh ones (${fresh}). They all start spreading at the same moment.`, panels: view(), vars: { fresh, sources: q.length } });
+    rec.frame({ line: 'init', note: `All ${q.length} rotten oranges start spreading at the same moment, so they all go in the line together. ${fresh} fresh oranges are waiting to be reached.`, panels: view(), vars: { fresh, sources: q.length } });
     while (q.length && fresh > 0) {
       const next: [number, number][] = [];
       const size = q.length;
-      rec.frame({ line: 'round', note: `Minute ${minutes + 1}: process exactly the ${size} oranges that are in the queue now. Anything they infect waits for the next minute.`, panels: view(Object.fromEntries(q.map(([r, c]) => [`${r},${c}`, 'active' as Mark]))), vars: { minute: minutes + 1, size } });
+      rec.frame({ line: 'round', note: `Minute ${minutes + 1}: only the ${size} oranges rotten right now spread. Anything they infect rots one minute later, so time moves in whole rounds.`, panels: view(Object.fromEntries(q.map(([r, c]) => [`${r},${c}`, 'active' as Mark]))), vars: { minute: minutes + 1, size } });
       const hit: Record<string, Mark> = {};
       for (const [r, c] of q) for (const [dr, dc] of D4) {
         const nr = r + dr, nc = c + dc;
@@ -142,9 +142,9 @@ export const multiSourceBfs: AlgoDef<{ g: number[][] }> = {
       }
       minutes++;
       q = next;
-      rec.frame({ line: 'tick', note: `${next.length} fresh orange${next.length === 1 ? '' : 's'} rotted this minute. ${fresh} fresh left.`, panels: view(hit), vars: { minutes, fresh } });
+      rec.frame({ line: 'tick', note: `${next.length} more orange${next.length === 1 ? '' : 's'} rotted this minute. ${fresh} fresh left.`, panels: view(hit), vars: { minutes, fresh } });
     }
-    rec.frame({ line: 'done', note: fresh === 0 ? `No fresh oranges remain after ${minutes} minute${minutes === 1 ? '' : 's'}.` : `${fresh} fresh orange${fresh === 1 ? ' is' : 's are'} not reachable from any rotten one, so the answer is -1.`, panels: view(), vars: { answer: fresh === 0 ? minutes : -1 } });
+    rec.frame({ line: 'done', note: fresh === 0 ? `Everything is rotten after ${minutes} minute${minutes === 1 ? '' : 's'}. That is the distance to the farthest orange from its nearest rotten one.` : `${fresh} fresh orange${fresh === 1 ? ' is' : 's are'} not reachable from any rotten one, so the answer is -1.`, panels: view(), vars: { answer: fresh === 0 ? minutes : -1 } });
     return fresh === 0 ? minutes : -1;
   },
   reference({ g: input }) {

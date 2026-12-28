@@ -12,9 +12,10 @@ function dijkstraRef(i: In) {
 
 export const dijkstra: AlgoDef<In> = {
   id: 'graph-dijkstra',
+  layout: 'columns',
   title: "Dijkstra's Shortest Path",
   summary: 'Greedily settle the closest unsettled node using a min-priority queue, relaxing its outgoing edges.',
-  intuition: 'With no negative edges, the unsettled node with the smallest tentative distance cannot be improved later: any other route to it must pass through a node that is at least as far away already.',
+  intuition: 'Always walk to the closest place we have not finished yet. Nothing can beat it later, because any other route would first have to pass through somewhere at least as far away. Each time we settle a node we check whether it opens a cheaper route to its neighbours.',
   invariant: 'When a node is popped with its smallest distance, that distance is final. Every other tentative distance is an upper bound on the true one.',
   traps: [
     'Dijkstra breaks with negative edge weights. Use Bellman-Ford instead.',
@@ -38,6 +39,7 @@ export const dijkstra: AlgoDef<In> = {
   ],
   presets: [
     { label: 'Shortcut beats direct edge', input: { n: 5, start: 'A', edges: [['A', 'B', 4], ['A', 'C', 1], ['C', 'B', 2], ['B', 'D', 5], ['C', 'D', 8], ['D', 'E', 3]] } },
+    { label: 'Cheap road in many steps', input: { n: 4, start: 'A', edges: [['A', 'D', 10], ['A', 'B', 1], ['B', 'C', 1], ['C', 'D', 1]] } },
     { label: 'Unreachable node', input: { n: 4, start: 'A', edges: [['A', 'B', 2], ['B', 'C', 3], ['D', 'A', 1]] } },
     { label: 'Single node', input: { n: 1, start: 'A', edges: [] } },
   ],
@@ -59,16 +61,16 @@ export const dijkstra: AlgoDef<In> = {
       for (const k of ids) labels[k] = k in dist ? String(dist[k]) : INF;
       return [
         graphPanel(nodes, edges, nm, em, labels),
-        { kind: 'table' as const, title: 'Tentative distance', rowLabels: ['dist'], colLabels: ids, cells: [ids.map((k) => (k in dist ? dist[k] : INF))] },
-        { kind: 'items' as const, title: 'Priority queue (smallest first)', variant: 'queue' as const, items: pq.map(([d, v]) => `${v}:${d}`) },
+        { kind: 'table' as const, title: 'Best known cost so far (infinity = not found yet)', rowLabels: ['dist'], colLabels: ids, cells: [ids.map((k) => (k in dist ? dist[k] : INF))] },
+        { kind: 'items' as const, title: 'Next closest first', variant: 'queue' as const, items: pq.map(([d, v]) => `${v}:${d}`) },
       ];
     };
-    rec.frame({ line: 'init', note: `Start ${input.start} has distance 0; every other node is unknown (infinity). Push it on the priority queue.`, panels: view(null), vars: { start: input.start } });
+    rec.frame({ line: 'init', note: `We start at ${input.start}, which costs 0 to reach. Everywhere else is unknown for now (infinity).`, panels: view(null), vars: { start: input.start } });
     while (pq.length) {
       pq.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
       const [d, u] = pq.shift()!;
-      rec.frame({ line: 'pop', note: `Pop the smallest entry: ${u} at distance ${d}.`, panels: view(u), vars: { u, d } });
-      if (d > dist[u]) { rec.frame({ line: 'stale', note: `${u} was already improved to ${dist[u]}, so this entry (${d}) is stale. Skip it.`, panels: view(null), vars: { u, d } }); continue; }
+      rec.frame({ line: 'pop', note: `Pick the closest unfinished place: ${u}, at cost ${d}. Nothing cheaper can still turn up, so this cost is final.`, panels: view(u), vars: { u, d } });
+      if (d > dist[u]) { rec.frame({ line: 'stale', note: `This is an old, worse entry for ${u} (${d}); a better route (${dist[u]}) was found since. We ignore it.`, panels: view(null), vars: { u, d } }); continue; }
       settled.add(u);
       for (const [a, v, w] of input.edges) {
         if (a !== u) continue;
@@ -77,14 +79,14 @@ export const dijkstra: AlgoDef<In> = {
         if (!(v in dist) || d + w < dist[v]) {
           const old = v in dist ? String(dist[v]) : 'infinity';
           dist[v] = d + w; pq.push([d + w, v]); rec.write();
-          rec.frame({ line: 'relax', note: `Going ${u} to ${v} costs ${d} + ${w} = ${d + w}, better than ${old}. Update and push.`, panels: view(u, em), vars: { u, v, w, cand: d + w } });
+          rec.frame({ line: 'relax', note: `Going through ${u} to ${v} costs ${d} + ${w} = ${d + w}, which beats what we knew (${old}). A shortcut found, so we remember it.`, panels: view(u, em), vars: { u, v, w, cand: d + w } });
         } else {
-          rec.frame({ line: 'skip', note: `${d} + ${w} = ${d + w} is not better than ${dist[v]}, so ${v} keeps its distance.`, panels: view(u, em), vars: { u, v, w } });
+          rec.frame({ line: 'skip', note: `Going this way to ${v} would cost ${d + w}, no better than ${dist[v]}. We keep the old route.`, panels: view(u, em), vars: { u, v, w } });
         }
       }
-      rec.frame({ line: 'end', note: `${u} is settled with final distance ${d}.`, panels: view(null), vars: { u } });
+      rec.frame({ line: 'end', note: `${u} is finished with a final cost of ${d}.`, panels: view(null), vars: { u } });
     }
-    rec.frame({ line: 'done', note: 'The queue is empty. Nodes still at infinity are unreachable.', panels: view(null), vars: {} });
+    rec.frame({ line: 'done', note: `Done. ${Object.keys(dist).length} of ${input.n} places are reachable; the farthest costs ${Math.max(...Object.values(dist))}.${Object.keys(dist).length < input.n ? ' The ones left at infinity cannot be reached.' : ''}`, panels: view(null), vars: {} });
     return sortObj(dist);
   },
   reference: dijkstraRef,
