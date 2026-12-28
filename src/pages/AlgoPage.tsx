@@ -113,6 +113,15 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
           </section>
 
 
+          {p.index >= p.last && (
+            <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-400/5 p-4" aria-label="Finished">
+              <p className="text-base text-emerald-100">That is the whole run. Did it click?</p>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => onStatus(status === 'confident' ? 'practising' : 'confident')} aria-pressed={status === 'confident'} className={`rounded-full border px-4 py-2 text-sm font-medium transition ${status === 'confident' ? 'border-emerald-300 bg-emerald-300 text-slate-950' : 'border-emerald-300/60 text-emerald-100 hover:bg-emerald-300/10'}`}>{status === 'confident' ? '✓ Got it' : 'Mark as Got it'}</button>
+                {next ? <a href={`#/a/${next.id}`} className="rounded-full bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Next: {next.title} →</a> : <a href="#/roadmap" className="rounded-full bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Back to the roadmap →</a>}
+              </div>
+            </section>
+          )}
           <section className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-800 p-4"><h2 className="text-xs font-medium uppercase tracking-wider text-slate-500">The idea</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">{algo.intuition}</p></div>
             <div className="rounded-2xl border border-slate-800 p-4"><h2 className="text-xs font-medium uppercase tracking-wider text-slate-500">Always true</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">{algo.invariant}</p></div>
