@@ -30,9 +30,9 @@ export const greedyJumpGame: AlgoDef<In> = {
   ],
   presets: [
     { label: 'Reachable', input: { nums: [2, 3, 1, 1, 4] } },
-    { label: 'Blocked by a zero', input: { nums: [3, 2, 1, 0, 4] } },
+    { label: 'What if a zero blocks the way?', input: { nums: [3, 2, 1, 0, 4] } },
     { label: 'Single element', input: { nums: [0] } },
-    { label: 'Zero start', input: { nums: [0, 2, 3] } },
+    { label: 'What if we cannot even start?', input: { nums: [0, 2, 3] } },
   ],
   random: (rng) => ({ nums: Array.from({ length: randInt(rng, 1, 10) }, () => randInt(rng, 0, 3)) }),
   format: (i) => i.nums.join(', '),
@@ -43,24 +43,24 @@ export const greedyJumpGame: AlgoDef<In> = {
       const m: Record<number, Mark> = {};
       for (let k = 0; k < n; k++) m[k] = k <= far ? 'visited' : 'dim';
       Object.assign(m, marks);
-      return [{ kind: 'array' as const, title: 'Max jump length at each index', items: [...nums], marks: m, pointers: [{ name: 'i', index: Math.min(i, n - 1) }, { name: 'far', index: Math.min(far, n - 1) }] }];
+      return [{ kind: 'array' as const, title: 'Each square lists how far you can jump from it (shaded = reachable so far)', items: [...nums], marks: m, pointers: [{ name: 'i', index: Math.min(i, n - 1) }, { name: 'far', index: Math.min(far, n - 1) }] }];
     };
-    rec.frame({ line: 'init', note: 'Only index 0 is known to be reachable, so far = 0.', panels: view(0), vars: { far } });
+    rec.frame({ line: 'init', note: 'We stand on the first square. Instead of tracking every possible path, we only remember one thing: the farthest square we can possibly reach so far.', panels: view(0), vars: { far } });
     for (let i = 0; i < n; i++) {
       rec.compare();
       if (i > far) {
-        rec.frame({ line: 'stuck', note: `Index ${i} is beyond the farthest reachable index (${far}). Nothing can jump this gap, so the end is unreachable.`, panels: view(i, { [i]: 'swap' }), vars: { i, far } });
+        rec.frame({ line: 'stuck', note: `Square ${i} is past the farthest square we can reach (${far}). Every square before it jumped too short, so this gap can never be crossed and the end is out of reach.`, panels: view(i, { [i]: 'swap' }), vars: { i, far } });
         return false;
       }
       const nf = Math.max(far, i + nums[i]); rec.write();
-      rec.frame({ line: 'extend', note: nf > far ? `Index ${i} is reachable and jumps up to ${nums[i]}, so reach grows to ${i} + ${nums[i]} = ${nf}.` : `Index ${i} reaches only ${i + nums[i]}, not beyond ${far}. Reach stays ${far}.`, panels: view(i, { [i]: 'active' }), vars: { i, far: nf } });
+      rec.frame({ line: 'extend', note: nf > far ? `We can stand here, and from here we can jump up to ${nums[i]} squares. That stretches our farthest reach to ${nf}. Every square up to it is reachable too, since we can take shorter jumps.` : `We can stand here, but its jump only gets us to ${i + nums[i]}, which is no further than ${far}. Our reach does not change.`, panels: view(i, { [i]: 'active' }), vars: { i, far: nf } });
       far = nf;
       if (far >= n - 1) {
-        rec.frame({ line: 'win', note: `Reach ${far} covers the last index ${n - 1}. Reachable.`, panels: view(i, { [n - 1]: 'found' }), vars: { far } });
+        rec.frame({ line: 'win', note: `Our reach (${far}) now covers the last square. Done: the end is reachable, and we only needed one pass over the squares.`, panels: view(i, { [n - 1]: 'found' }), vars: { far } });
         return true;
       }
     }
-    rec.frame({ line: 'done', note: 'Finished the scan.', panels: view(n - 1), vars: { far } });
+    rec.frame({ line: 'done', note: 'We checked every square without getting stuck, so the end is reachable.', panels: view(n - 1), vars: { far } });
     return true;
   },
   reference({ nums }) {

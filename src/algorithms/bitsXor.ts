@@ -8,6 +8,7 @@ const bits = (x: number) => x.toString(2).padStart(5, '0').split('');
 
 export const bitsXor: AlgoDef<In> = {
   id: 'bits-xor',
+  layout: 'columns',
   title: 'XOR Trick: Single Number',
   summary: 'Every value appears twice except one. XOR everything and the pairs cancel, leaving the odd one out.',
   intuition: 'XOR is its own inverse (x ^ x = 0), commutative and associative, with 0 as identity. Order does not matter, so duplicates annihilate in pairs wherever they sit.',
@@ -30,7 +31,7 @@ export const bitsXor: AlgoDef<In> = {
   presets: [
     { label: '4 1 2 1 2', input: { arr: [4, 1, 2, 1, 2] } },
     { label: 'Single element', input: { arr: [9] } },
-    { label: 'Pairs surround it', input: { arr: [5, 3, 3, 7, 5] } },
+    { label: 'What if the single one is in the middle?', input: { arr: [5, 3, 3, 7, 5] } },
     { label: 'Includes zero', input: { arr: [0, 6, 6] } },
   ],
   random: (rng) => {
@@ -45,17 +46,17 @@ export const bitsXor: AlgoDef<In> = {
   run({ arr }, rec) {
     let acc = 0;
     const view = (i: number) => [
-      { kind: 'array' as const, title: 'arr', items: arr, marks: i >= 0 ? { [i]: 'active' as const } : {} },
-      { kind: 'array' as const, title: `acc in binary = ${acc}`, items: bits(acc), marks: Object.fromEntries(bits(acc).map((b, k) => [k, b === '1' ? 'found' as const : 'dim' as const])) },
+      { kind: 'array' as const, title: 'The numbers (every one appears twice except one)', items: arr, marks: i >= 0 ? { [i]: 'active' as const } : {} },
+      { kind: 'array' as const, title: `Running result in binary = ${acc} (lit bit = 1)`, items: bits(acc), marks: Object.fromEntries(bits(acc).map((b, k) => [k, b === '1' ? 'found' as const : 'dim' as const])) },
     ];
-    rec.frame({ line: 'init', note: 'The accumulator starts at 0, the identity for XOR.', panels: view(-1), vars: { acc } });
+    rec.frame({ line: 'init', note: 'Start with a blank row of bits, all 0. Mixing in a number flips the bits where that number has a 1. Mixing the same number in twice flips them back, as if it was never there.', panels: view(-1), vars: { acc } });
     arr.forEach((x, i) => {
       const before = acc;
       acc ^= x;
       rec.write();
-      rec.frame({ line: 'xor', note: `${before} ^ ${x} = ${acc}. Bits that appear an even number of times so far are back to 0.`, panels: view(i), vars: { i, x, acc } });
+      rec.frame({ line: 'xor', note: `Mix in ${x}: its 1-bits flip the matching bits (${before} becomes ${acc}). ${arr.slice(0, i).includes(x) ? `We have seen ${x} before, so this flips back exactly what it flipped the first time: the pair cancels out.` : 'Nothing has cancelled this number yet, so it leaves its mark on the bits.'}`, panels: view(i), vars: { i, x, acc } });
     });
-    rec.frame({ line: 'done', note: `Everything paired cancelled; the lone value is ${acc}.`, panels: view(-1), vars: { answer: acc } });
+    rec.frame({ line: 'done', note: `Done: every pair cancelled itself, so the bits left over spell the one number without a partner: ${acc}. We used no extra memory, just one running number.`, panels: view(-1), vars: { answer: acc } });
     return acc;
   },
   reference({ arr }) {

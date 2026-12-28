@@ -41,31 +41,31 @@ export const mergeIntervals: AlgoDef<{ iv: Iv[] }> = {
   presets: [
     { label: 'Classic', input: { iv: [[1, 3], [2, 6], [8, 10], [9, 11]] } },
     { label: 'One swallows another', input: { iv: [[1, 10], [2, 3], [4, 5]] } },
-    { label: 'Touching', input: { iv: [[1, 3], [3, 5]] } },
-    { label: 'Unsorted, no overlap', input: { iv: [[7, 9], [1, 3], [4, 5]] } },
+    { label: 'What if they only touch?', input: { iv: [[1, 3], [3, 5]] } },
+    { label: 'What if the input is unsorted?', input: { iv: [[7, 9], [1, 3], [4, 5]] } },
   ],
   random: (rng) => ({ iv: randIv(rng) }),
   format: (i) => fmtIv(i.iv),
   parse: parseIv,
   run({ iv }, rec) {
     const s = [...iv].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    rec.frame({ line: 'sort', note: 'Sort by start time. Now overlapping intervals are neighbours, so one sweep is enough.', panels: [ivP(s, {}, 'Sorted intervals')], vars: { n: s.length } });
+    rec.frame({ line: 'sort', note: 'First, line the intervals up by start time. After that, anything that overlaps must sit right next to it, so a single left-to-right sweep is enough.', panels: [ivP(s, {}, 'Sorted intervals')], vars: { n: s.length } });
     const m: Iv[] = [[...s[0]]];
-    rec.frame({ line: 'start', note: `The first interval ${s[0][0]}-${s[0][1]} starts the merged list.`, panels: [ivP(s, { 0: 'active' }, 'Sorted intervals'), ivP(m, { 0: 'done' }, 'Merged')], vars: {} });
+    rec.frame({ line: 'start', note: `The first interval ${s[0][0]}-${s[0][1]} becomes our current group.`, panels: [ivP(s, { 0: 'active' }, 'Sorted intervals'), ivP(m, { 0: 'done' }, 'Merged')], vars: {} });
     for (let i = 1; i < s.length; i++) {
       const last = m[m.length - 1];
       rec.compare();
       if (s[i][0] <= last[1]) {
         const ne = Math.max(last[1], s[i][1]);
-        rec.frame({ line: 'merge', note: `${s[i][0]}-${s[i][1]} starts at ${s[i][0]}, not after the last end ${last[1]}, so they overlap. New end = max(${last[1]}, ${s[i][1]}) = ${ne}.`, panels: [ivP(s, { [i]: 'active' }, 'Sorted intervals'), ivP(m, { [m.length - 1]: 'compare' }, 'Merged (before)')], vars: { i } });
+        rec.frame({ line: 'merge', note: `The next interval starts at ${s[i][0]}, before the current group ends at ${last[1]}, so they overlap and belong together. The group stretches to whichever ends later: ${ne}.`, panels: [ivP(s, { [i]: 'active' }, 'Sorted intervals'), ivP(m, { [m.length - 1]: 'compare' }, 'Merged (before)')], vars: { i } });
         last[1] = ne; rec.write();
-        rec.frame({ line: 'merge', note: `Merged group is now ${last[0]}-${last[1]}.`, panels: [ivP(s, { [i]: 'done' }, 'Sorted intervals'), ivP(m, { [m.length - 1]: 'done' }, 'Merged')], vars: { i } });
+        rec.frame({ line: 'merge', note: `The group now covers ${last[0]} to ${last[1]}. Later intervals only need to be checked against this one group.`, panels: [ivP(s, { [i]: 'done' }, 'Sorted intervals'), ivP(m, { [m.length - 1]: 'done' }, 'Merged')], vars: { i } });
       } else {
         m.push([...s[i]]); rec.write();
-        rec.frame({ line: 'new', note: `${s[i][0]}-${s[i][1]} starts after the last end ${last[1]}: there is a gap, so it opens a new group.`, panels: [ivP(s, { [i]: 'active' }, 'Sorted intervals'), ivP(m, { [m.length - 1]: 'found' }, 'Merged')], vars: { i } });
+        rec.frame({ line: 'new', note: `This one starts at ${s[i][0]}, after the group ended at ${last[1]}. There is a gap, and since everything after it starts even later, nothing can reach back: it opens a new group.`, panels: [ivP(s, { [i]: 'active' }, 'Sorted intervals'), ivP(m, { [m.length - 1]: 'found' }, 'Merged')], vars: { i } });
       }
     }
-    rec.frame({ line: 'done', note: `${m.length} merged interval${m.length === 1 ? '' : 's'}.`, panels: [ivP(m, Object.fromEntries(m.map((_, i) => [i, 'done'])), 'Merged')], vars: { count: m.length } });
+    rec.frame({ line: 'done', note: `Done: ${s.length} intervals collapse into ${m.length} separate block${m.length === 1 ? '' : 's'}, using one sweep of ${s.length - 1} comparisons after sorting.`, panels: [ivP(m, Object.fromEntries(m.map((_, i) => [i, 'done'])), 'Merged')], vars: { count: m.length } });
     return m;
   },
   reference({ iv }) {
@@ -100,8 +100,8 @@ export const meetingRooms: AlgoDef<{ iv: Iv[] }> = {
   ],
   presets: [
     { label: 'Classic', input: { iv: [[0, 3], [1, 5], [4, 8], [6, 9]] } },
-    { label: 'Back to back', input: { iv: [[1, 3], [3, 5], [5, 7]] } },
-    { label: 'All overlap', input: { iv: [[1, 6], [2, 7], [3, 8]] } },
+    { label: 'What if meetings are back to back?', input: { iv: [[1, 3], [3, 5], [5, 7]] } },
+    { label: 'What if all overlap?', input: { iv: [[1, 6], [2, 7], [3, 8]] } },
     { label: 'Single meeting', input: { iv: [[2, 4]] } },
   ],
   random: (rng) => ({ iv: randIv(rng) }),
@@ -116,18 +116,18 @@ export const meetingRooms: AlgoDef<{ iv: Iv[] }> = {
       arrP(starts, { [i]: 'active' }, [{ name: 'i', index: i }], 'Sorted starts'),
       arrP(ends, e < ends.length ? { [e]: 'compare' } : {}, e < ends.length ? [{ name: 'e', index: e }] : [], 'Sorted ends (e = earliest end not yet freed)'),
     ];
-    rec.frame({ line: 'sort', note: 'Sort starts and ends separately. We only care how many meetings overlap, not which is which.', panels: view(0), vars: {} });
+    rec.frame({ line: 'sort', note: 'To count rooms we do not need to know which meeting is which. We only need to know, at each start, whether some earlier meeting has already finished. So sort the start times and the end times separately.', panels: view(0), vars: {} });
     for (let i = 0; i < starts.length; i++) {
       rec.compare();
       if (starts[i] >= ends[e]) {
-        rec.frame({ line: 'reuse', note: `Meeting starts at ${starts[i]}; the earliest end among earlier meetings is ${ends[e]} <= ${starts[i]}, so that room is free. Reuse it: no new room.`, panels: view(i), vars: { rooms, start: starts[i] } });
+        rec.frame({ line: 'reuse', note: `A meeting starts at ${starts[i]}, and the earliest meeting to finish ended at ${ends[e]}. That room is already empty, so the new meeting takes it and we need no extra room.`, panels: view(i), vars: { rooms, start: starts[i] } });
         e++;
       } else {
         rooms++;
-        rec.frame({ line: 'open', note: `Meeting starts at ${starts[i]} but the earliest end is ${ends[e]} > ${starts[i]}: every earlier meeting is still running. Open a new room (now ${rooms}).`, panels: view(i), vars: { rooms, start: starts[i] } });
+        rec.frame({ line: 'open', note: `A meeting starts at ${starts[i]}, but even the earliest-finishing one only ends at ${ends[e]}. Every room is busy, so we must open a new one (${rooms} rooms now).`, panels: view(i), vars: { rooms, start: starts[i] } });
       }
     }
-    rec.frame({ line: 'done', note: `At most ${rooms} meeting${rooms === 1 ? '' : 's'} overlap at once, so ${rooms} room${rooms === 1 ? ' is' : 's are'} needed.`, panels: view(starts.length - 1), vars: { rooms } });
+    rec.frame({ line: 'done', note: `The busiest moment has ${rooms} meeting${rooms === 1 ? '' : 's'} at once, so ${rooms} room${rooms === 1 ? ' is' : 's are'} needed. Rooms needed = the most overlap at any one time.`, panels: view(starts.length - 1), vars: { rooms } });
     return rooms;
   },
   reference({ iv }) { return Math.max(...cover(iv)); },
@@ -157,7 +157,7 @@ export const intervalScheduling: AlgoDef<{ iv: Iv[] }> = {
   ],
   presets: [
     { label: 'Classic', input: { iv: [[1, 3], [2, 4], [3, 5], [0, 7], [5, 9]] } },
-    { label: 'Long one blocks many', input: { iv: [[0, 10], [1, 2], [3, 4], [5, 6]] } },
+    { label: 'What if sorting by start time? (long one blocks many)', input: { iv: [[0, 10], [1, 2], [3, 4], [5, 6]] } },
     { label: 'All overlap', input: { iv: [[1, 5], [2, 6], [3, 7]] } },
     { label: 'Single', input: { iv: [[4, 8]] } },
   ],
@@ -169,18 +169,21 @@ export const intervalScheduling: AlgoDef<{ iv: Iv[] }> = {
     const taken: Record<number, Mark> = {};
     let last = -Infinity, count = 0;
     const view = (i: number, cur: Mark) => [ivP(s, { ...taken, [i]: cur }, 'Sorted by end time (done = chosen, dim = skipped)', last === -Infinity ? undefined : last), itemsP('Chosen', Object.keys(taken).filter((k) => taken[+k] === 'done').map((k) => `${s[+k][0]}-${s[+k][1]}`))];
-    rec.frame({ line: 'sort', note: 'Sort by end time: the interval that finishes first is the safest first pick, since it blocks the least.', panels: [ivP(s, {}, 'Sorted by end time')], vars: {} });
+    rec.frame({ line: 'sort', note: 'The key idea: pick the interval that finishes first. It leaves the most room for everything else, so choosing it can never hurt. That is why we line them up by end time.', panels: [ivP(s, {}, 'Sorted by end time')], vars: {} });
     for (let i = 0; i < s.length; i++) {
       rec.compare();
       if (s[i][0] >= last) {
         count++; last = s[i][1]; taken[i] = 'done'; rec.write();
-        rec.frame({ line: 'take', note: `${s[i][0]}-${s[i][1]} starts at ${s[i][0]}, not before the last chosen end, so it fits. Take it; the schedule is now free again from ${last}.`, panels: view(i, 'done'), vars: { count, lastEnd: last } });
+        rec.frame({ line: 'take', note: `This one starts at ${s[i][0]}, after our last pick ended, so it fits. Take it; we are free again from ${last}.`, panels: view(i, 'done'), vars: { count, lastEnd: last } });
       } else {
         taken[i] = 'dim';
-        rec.frame({ line: 'skip', note: `${s[i][0]}-${s[i][1]} starts at ${s[i][0]}, before the last chosen end ${last}, so it overlaps. Skip it; among overlapping candidates the one we already took finishes no later.`, panels: view(i, 'dim'), vars: { count, lastEnd: last } });
+        rec.frame({ line: 'skip', note: `This one starts at ${s[i][0]}, before our last pick ended at ${last}, so it clashes. Skip it: the pick we already made finishes no later, so it is at least as good.`, panels: view(i, 'dim'), vars: { count, lastEnd: last } });
       }
     }
-    rec.frame({ line: 'done', note: `The largest set of non-overlapping intervals has ${count} interval${count === 1 ? '' : 's'}.`, panels: view(-1, 'done'), vars: { count } });
+    const byStart = [...iv].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let le = -Infinity, sc = 0;
+    for (const x of byStart) if (x[0] >= le) { sc++; le = x[1]; }
+    rec.frame({ line: 'done', note: `We can attend ${count} interval${count === 1 ? '' : 's'} without clashes. What if we had sorted by start time instead? That rule would manage only ${sc}${sc < count ? ', because an early-starting long interval blocks many short ones' : ' here, but it can fail on other inputs'}.`, panels: view(-1, 'done'), vars: { count } });
     return count;
   },
   reference({ iv }) {
