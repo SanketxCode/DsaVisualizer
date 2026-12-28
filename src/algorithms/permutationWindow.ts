@@ -6,9 +6,9 @@ interface In { s: string; p: string }
 export const permutationWindow: AlgoDef<In> = {
   id: 'arr-sliding-window-fixed',
   title: 'Sliding Window (Fixed Size): Permutation in String',
-  summary: 'Slide a window of length |p| over s, updating letter counts by one add and one remove per step.',
-  intuition: 'A permutation of p is any string with the same letter counts. A window of exactly |p| characters is a permutation when its counts equal p. Instead of recounting each window, update the counts: add the new right character, remove the one that left. Each step is O(1).',
-  invariant: 'diff[c] = (count of c in p) - (count of c in the current window). The window is a permutation exactly when every diff is 0.',
+  summary: 'Slide a fixed-size window along the text. Each step only one letter enters and one leaves, so there is never a recount.',
+  intuition: 'A rearrangement of the pattern is any text with the same letter counts. Rather than recounting every window from scratch, keep a tally of what is still missing: the letter entering the window reduces it, the letter leaving adds it back. The window is a match when nothing is missing.',
+  invariant: 'The tally always equals what the pattern needs minus what the window has. A match means every number in the tally is zero.',
   traps: [
     'The window size is fixed to |p|: remove the left character as soon as the window would be longer.',
     'If |p| > |s| the answer is false immediately.',
@@ -30,6 +30,7 @@ export const permutationWindow: AlgoDef<In> = {
     { label: 'Permutation exists', input: { s: 'eidbaooo', p: 'ab' } },
     { label: 'No permutation', input: { s: 'eidboaoo', p: 'ab' } },
     { label: 'Pattern longer than text', input: { s: 'ab', p: 'abc' } },
+    { label: 'Almost: one letter short', input: { s: 'abxab', p: 'abb' } },
     { label: 'Repeated letters', input: { s: 'abcbaab', p: 'aab' } },
   ],
   random(rng) {
@@ -49,33 +50,33 @@ export const permutationWindow: AlgoDef<In> = {
       for (let k = 0; k < s.length; k++) if (k < lo || k > r) mk[k] = 'dim';
       Object.assign(mk, marks);
       return [
-        { kind: 'array' as const, title: 's', items: [...s], marks: mk, range: r >= 0 ? ([lo, Math.min(r, s.length - 1)] as [number, number]) : undefined, pointers: r >= 0 ? [{ name: 'r', index: r }] : [] },
-        { kind: 'array' as const, title: 'diff = need - have (all zero means match)', items: letters.map((c) => `${c}:${diff[c]}`) },
+        { kind: 'array' as const, title: 'The text, with the sliding window highlighted', items: [...s], marks: mk, range: r >= 0 ? ([lo, Math.min(r, s.length - 1)] as [number, number]) : undefined, pointers: r >= 0 ? [{ name: 'window end', index: r }] : [] },
+        { kind: 'array' as const, title: 'Still missing per letter (all zeros means a match)', items: letters.map((c) => `${c}:${diff[c]}`) },
       ];
     };
     if (m > s.length) {
-      rec.frame({ line: 'init', note: `p (${m}) is longer than s (${s.length}), so no window of that size exists.`, panels: view(-1), vars: { m } });
-      rec.frame({ line: 'miss', note: 'So the answer is false.', panels: view(-1), vars: { m } });
+      rec.frame({ line: 'init', note: `The pattern has ${m} letters but the text only has ${s.length}, so no window of that size can exist.`, panels: view(-1), vars: { m } });
+      rec.frame({ line: 'miss', note: 'No match is possible.', panels: view(-1), vars: { m } });
       return false;
     }
-    rec.frame({ line: 'init', note: `Window size is |p| = ${m}. diff starts as the letter counts of p; the window must bring every entry to 0.`, panels: view(-1), vars: { m } });
+    rec.frame({ line: 'init', note: `The window will always be ${m} letters wide. The board shows how many of each letter the pattern still needs; we want every number to reach 0.`, panels: view(-1), vars: { m } });
     for (let r = 0; r < s.length; r++) {
       diff[s[r]]--;
       rec.write();
-      rec.frame({ line: 'add', note: `Add s[${r}]='${s[r]}' to the window: diff['${s[r]}'] drops to ${diff[s[r]]}.`, panels: view(r, { [r]: 'active' }), vars: { r } });
+      rec.frame({ line: 'add', note: `A new letter '${s[r]}' slides into the window, so we need one fewer '${s[r]}' (now ${diff[s[r]]}).`, panels: view(r, { [r]: 'active' }), vars: { r } });
       if (r >= m) {
         diff[s[r - m]]++;
         rec.write();
-        rec.frame({ line: 'rem', note: `The window is now too long, so remove s[${r - m}]='${s[r - m]}': diff['${s[r - m]}'] rises to ${diff[s[r - m]]}.`, panels: view(r), vars: { r } });
+        rec.frame({ line: 'rem', note: `The window got too wide, so the oldest letter '${s[r - m]}' falls out and we need that letter again (now ${diff[s[r - m]]}).`, panels: view(r), vars: { r } });
       }
       if (r >= m - 1) {
         rec.compare();
         const ok = letters.every((c) => diff[c] === 0);
-        rec.frame({ line: 'chk', note: ok ? 'Every diff is 0: this window is a permutation of p.' : 'Some diff is not 0, so this window is not a permutation.', panels: view(r, ok ? Object.fromEntries(Array.from({ length: m }, (_, k) => [r - m + 1 + k, 'found' as Mark])) : {}), vars: { r, match: ok } });
+        rec.frame({ line: 'chk', note: ok ? 'Nothing is missing and nothing is extra: this window is a rearrangement of the pattern.' : 'Something is still missing or extra, so this window is not a match. Slide on.', panels: view(r, ok ? Object.fromEntries(Array.from({ length: m }, (_, k) => [r - m + 1 + k, 'found' as Mark])) : {}), vars: { r, match: ok } });
         if (ok) return true;
       }
     }
-    rec.frame({ line: 'miss', note: 'All windows checked; none matched.', panels: view(s.length - 1), vars: {} });
+    rec.frame({ line: 'miss', note: `All ${s.length - m + 1} windows checked with ${s.length} slides, not ${s.length - m + 1} full recounts. None matched.`, panels: view(s.length - 1), vars: {} });
     return false;
   },
   reference({ s, p }) {

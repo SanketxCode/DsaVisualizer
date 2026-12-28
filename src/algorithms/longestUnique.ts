@@ -4,9 +4,9 @@ import { randInt } from '../engine/record';
 export const longestUnique: AlgoDef<string> = {
   id: 'arr-sliding-window-variable',
   title: 'Sliding Window (Variable): Longest Substring Without Repeating Characters',
-  summary: 'Grow the window on the right; when a repeat appears, shrink from the left until the window is valid again.',
-  intuition: 'A window [l, r] is either valid (all characters distinct) or not. Extending r can only break validity and shrinking l can only restore it, so each index enters and leaves the window once. That is what makes it linear even though it looks like nested loops.',
-  invariant: 'After each step, s[l..r] has no repeated character and the set holds exactly those characters; best is the longest such window seen so far.',
+  summary: 'Stretch the window to the right. The moment it breaks the rule, shrink it from the left until it is fine again.',
+  intuition: 'A window is either valid (no repeated letter) or not. Stretching it can only break it, and shrinking it can only repair it. Since every letter enters once and leaves once, the whole walk is one pass, even though it looks like loops inside loops.',
+  invariant: 'After every step the window has no repeated letter, and the board shows exactly the letters inside it.',
   traps: [
     'Shrink with a while loop, not an if: one new character may force several removals.',
     'Update best after the window is valid again, not before.',
@@ -28,6 +28,7 @@ export const longestUnique: AlgoDef<string> = {
     { label: 'Classic', input: 'abcabcbb' },
     { label: 'All the same', input: 'aaaaa' },
     { label: 'All distinct', input: 'abcd' },
+    { label: 'Window shrinks a lot', input: 'abcdefga' },
     { label: 'Repeat far back', input: 'abcdbea' },
   ],
   random: (rng) => Array.from({ length: randInt(rng, 1, 12) }, () => 'abcd'[randInt(rng, 0, 3)]).join(''),
@@ -42,24 +43,24 @@ export const longestUnique: AlgoDef<string> = {
       for (let k = 0; k < s.length; k++) if (k < l || k > r) m[k] = 'dim';
       Object.assign(m, marks);
       return [
-        { kind: 'array' as const, title: 's', items: [...s], marks: m, range: r >= l ? ([l, r] as [number, number]) : undefined, pointers: [{ name: 'l', index: Math.min(l, s.length - 1) }, ...(r >= 0 ? [{ name: 'r', index: r }] : [])] },
-        { kind: 'items' as const, title: 'chars in window', variant: 'set' as const, items: [...set] },
+        { kind: 'array' as const, title: 'The text, with the current window highlighted', items: [...s], marks: m, range: r >= l ? ([l, r] as [number, number]) : undefined, pointers: [{ name: 'window start', index: Math.min(l, s.length - 1) }, ...(r >= 0 ? [{ name: 'window end', index: r }] : [])] },
+        { kind: 'items' as const, title: 'Letters currently inside the window', variant: 'set' as const, items: [...set] },
       ];
     };
-    rec.frame({ line: 'init', note: 'Empty window. Extend it one character at a time.', panels: view(-1), vars: { l, best } });
+    rec.frame({ line: 'init', note: 'Start with an empty window and stretch it one letter at a time. We will keep the longest window that has no repeated letter.', panels: view(-1), vars: { l, best } });
     for (let r = 0; r < s.length; r++) {
       while (set.includes(s[r])) {
         rec.compare();
-        rec.frame({ line: 'dup', note: `'${s[r]}' is already in the window, so it is invalid. Drop s[${l}]='${s[l]}' from the left.`, panels: view(r - 1 >= l ? r - 1 : r, { [r]: 'compare', [l]: 'swap' }), vars: { l, r, best } });
+        rec.frame({ line: 'dup', note: `A second '${s[r]}' would break the rule. The only fix is to drop letters from the left, starting with '${s[l]}', until the old '${s[r]}' is gone.`, panels: view(r - 1 >= l ? r - 1 : r, { [r]: 'compare', [l]: 'swap' }), vars: { l, r, best } });
         set.splice(set.indexOf(s[l]), 1);
         l++;
         rec.write();
       }
       set.push(s[r]);
       best = Math.max(best, r - l + 1);
-      rec.frame({ line: 'best', note: `Add '${s[r]}'. The window [${l}..${r}] has all distinct characters, length ${r - l + 1}; best is ${best}.`, panels: view(r, { [r]: 'active' }), vars: { l, r, len: r - l + 1, best } });
+      rec.frame({ line: 'best', note: `'${s[r]}' joins the window. Every letter inside is different, and the window is ${r - l + 1} long. The longest so far is ${best}.`, panels: view(r, { [r]: 'active' }), vars: { l, r, len: r - l + 1, best } });
     }
-    rec.frame({ line: 'ret', note: `Longest substring without repeats has length ${best}.`, panels: view(s.length - 1), vars: { best } });
+    rec.frame({ line: 'ret', note: `The longest stretch with no repeated letter is ${best}. The window start and end each only moved forward, so at most ${2 * s.length} moves for ${s.length} letters.`, panels: view(s.length - 1), vars: { best } });
     return best;
   },
   reference(s) {
