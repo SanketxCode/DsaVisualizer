@@ -26,10 +26,10 @@ export const bitsSubsetsMask: AlgoDef<In> = {
     { key: 'done', text: 'return count;' },
   ],
   presets: [
-    { label: '1 2 3 4, target 5', input: { nums: [1, 2, 3, 4], target: 5 } },
-    { label: 'Target 0 (empty subset)', input: { nums: [2, 3], target: 0 } },
-    { label: 'Impossible target', input: { nums: [2, 4, 6], target: 7 } },
-    { label: 'Single item', input: { nums: [3], target: 3 } },
+    { label: 'Every subset as a binary mask: 1 2 3 4, aim for 5', input: { nums: [1, 2, 3, 4], target: 5 } },
+    { label: 'What if the target is 0? (the empty subset counts)', input: { nums: [2, 3], target: 0 } },
+    { label: 'What if no subset can hit the target?', input: { nums: [2, 4, 6], target: 7 } },
+    { label: 'What if there are more items? 6 items means 64 subsets', input: { nums: [1, 2, 3, 4, 5, 6], target: 7 } },
   ],
   random: (rng) => ({ nums: Array.from({ length: randInt(rng, 1, 5) }, () => randInt(rng, 1, 6)), target: randInt(rng, 0, 12) }),
   format: (i) => `${i.nums.join(' ')} | ${i.target}`,
@@ -41,11 +41,11 @@ export const bitsSubsetsMask: AlgoDef<In> = {
       const marks: Record<number, Mark> = {};
       for (let i = 0; i < n; i++) marks[i] = (mask >> i) & 1 ? 'found' : 'dim';
       return [
-        { kind: 'array' as const, title: `mask ${mask} = ${mask.toString(2).padStart(n, '0')} (bit i = item i, shown left to right)`, items: nums, marks },
-        { kind: 'bars' as const, title: `subset sum ${sum} vs target ${target}`, items: [sum, target], marks: { 0: sum === target ? 'found' as const : 'active' as const, 1: 'done' as const } },
+        { kind: 'array' as const, title: `Subset picked by the binary code ${mask.toString(2).padStart(n, '0')} (a 1 means the item is in; green = in, faded = out)`, items: nums, marks },
+        { kind: 'bars' as const, title: `Sum of the picked items vs the target`, items: [sum, target], marks: { 0: sum === target ? 'found' as const : 'active' as const, 1: 'done' as const } },
       ];
     };
-    rec.frame({ line: 'loop', note: `${n} items give 2^${n} = ${1 << n} masks. Each mask is one subset; bit i set means nums[${'i'}] is included.`, panels: view(0, 0), vars: { n } });
+    rec.frame({ line: 'loop', note: `${n} items give 2^${n} = ${1 << n} masks. Each mask is one subset; a 1 in the binary code means that item is picked. Counting from 0 up visits every subset exactly once.`, panels: view(0, 0), vars: { n } });
     for (let mask = 0; mask < 1 << n; mask++) {
       let sum = 0;
       for (let i = 0; i < n; i++) if ((mask >> i) & 1) sum += nums[i];
@@ -58,7 +58,7 @@ export const bitsSubsetsMask: AlgoDef<In> = {
         rec.frame({ line: 'build', note: `Mask ${mask.toString(2).padStart(n, '0')} picks [${incl.join(', ')}] summing to ${sum}, not ${target}.`, panels: view(mask, sum), vars: { mask, sum, count } });
       }
     }
-    rec.frame({ line: 'done', note: `${count} subset(s) sum to ${target}.`, panels: view(0, 0), vars: { answer: count } });
+    rec.frame({ line: 'done', note: `${count} of the ${1 << n} subsets sum to ${target}. Every extra item doubles the number of subsets, which is why this brute force only works for small lists.`, panels: view(0, 0), vars: { answer: count } });
     return count;
   },
   reference({ nums, target }) {

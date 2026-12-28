@@ -25,32 +25,32 @@ export const fastPower: AlgoDef<In> = {
     { key: 'sq', text: '  b = b * b % mod; e >>= 1;' },
     { key: 'done', text: 'return result;' },
   ],
-  presets: [{ label: '3^13 mod 100', input: { base: 3, exp: 13, mod: 100 } }, { label: '2^10 mod 1000', input: { base: 2, exp: 10, mod: 1000 } }, { label: 'exp = 0', input: { base: 7, exp: 0, mod: 13 } }, { label: 'mod 1', input: { base: 5, exp: 4, mod: 1 } }],
+  presets: [{ label: 'Fast: 3 to the power 13 (keep last 2 digits)', input: { base: 3, exp: 13, mod: 100 } }, { label: 'What if the exponent is a power of two? 2^10', input: { base: 2, exp: 10, mod: 1000 } }, { label: 'What if the exponent is 0?', input: { base: 7, exp: 0, mod: 13 } }, { label: 'What if the exponent is huge? 3^40', input: { base: 3, exp: 40, mod: 97 } }],
   random: (rng) => ({ base: randInt(rng, 0, 12), exp: randInt(rng, 0, 40), mod: randInt(rng, 1, 97) }),
   format: (i) => `${i.base}^${i.exp} mod ${i.mod}`,
   run({ base, exp, mod }, rec) {
     let result = 1 % mod;
     let b = base % mod;
     let e = exp;
-    const view = (note: string) => [
-      { kind: 'array' as const, title: `exponent remaining ${e} in binary`, items: e.toString(2).split(''), marks: { [e.toString(2).length - 1]: 'active' as const } },
-      { kind: 'array' as const, title: note, items: [result, b], marks: { 0: 'found' as const, 1: 'compare' as const } },
+    const view = () => [
+      { kind: 'array' as const, title: `Exponent left (${e}) written in binary; the last digit decides`, items: e.toString(2).split(''), marks: { [e.toString(2).length - 1]: 'active' as const } },
+      { kind: 'array' as const, title: 'Left: answer so far. Right: the base raised to the current power of two', items: [result, b], marks: { 0: 'found' as const, 1: 'compare' as const } },
     ];
-    rec.frame({ line: 'init', note: `We want ${base} multiplied by itself ${exp} times, but not one multiplication at a time. We keep squaring the base, which doubles the power each time, and use the exponent's binary digits to decide which squares to include.`, panels: view('[result, b]'), vars: { result, b, e } });
+    rec.frame({ line: 'init', note: `We want ${base} multiplied by itself ${exp} times, but not one multiplication at a time. We keep squaring the base, which doubles the power each time, and use the exponent's binary digits to decide which squares to include.`, panels: view(), vars: { result, b, e } });
     while (e > 0) {
       rec.compare();
       if (e & 1) {
         const before = result;
         result = (result * b) % mod;
         rec.write();
-        rec.frame({ line: 'mul', note: `The exponent's lowest binary digit is 1, so this power of the base is part of the answer. Multiply it in: ${before} x ${b} = ${result} (keeping only the remainder mod ${mod}).`, panels: view('[result, b]'), vars: { result, b, e } });
+        rec.frame({ line: 'mul', note: `The exponent's lowest binary digit is 1, so this power of the base is part of the answer. Multiply it in: ${before} x ${b} = ${result} (keeping only the remainder mod ${mod}).`, panels: view(), vars: { result, b, e } });
       }
       const ob = b;
       b = (b * b) % mod;
       e = Math.floor(e / 2);
-      rec.frame({ line: 'sq', note: `Square the base (${ob} becomes ${b}) so it stands for twice the power, and drop one binary digit of the exponent (now ${e}). Half the work is gone every round.`, panels: view('[result, b]'), vars: { result, b, e } });
+      rec.frame({ line: 'sq', note: `Square the base (${ob} becomes ${b}) so it stands for twice the power, and drop one binary digit of the exponent (now ${e}). Half the work is gone every round.`, panels: view(), vars: { result, b, e } });
     }
-    rec.frame({ line: 'done', note: `${base}^${exp} mod ${mod} = ${result}, found in about ${exp > 0 ? Math.floor(Math.log2(exp)) + 1 : 0} rounds instead of ${exp} multiplications.`, panels: view('[result, b]'), vars: { answer: result } });
+    rec.frame({ line: 'done', note: `${base}^${exp} mod ${mod} = ${result}, found in about ${exp > 0 ? Math.floor(Math.log2(exp)) + 1 : 0} rounds instead of ${exp} multiplications.`, panels: view(), vars: { answer: result } });
     return result;
   },
   reference({ base, exp, mod }) { let r = 1n; for (let i = 0; i < exp; i++) r = (r * BigInt(base)) % BigInt(mod); return Number(r % BigInt(mod)); },

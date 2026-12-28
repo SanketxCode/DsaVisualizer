@@ -24,7 +24,7 @@ export const sieve: AlgoDef<In> = {
     { key: 'cross', text: '  for m = p*p; m <= n; m += p: isPrime[m] = false;' },
     { key: 'done', text: 'return numbers in 2..n still marked prime;' },
   ],
-  presets: [{ label: 'n = 30', input: { n: 30 } }, { label: 'n = 2', input: { n: 2 } }, { label: 'n = 1', input: { n: 1 } }, { label: 'n = 49', input: { n: 49 } }],
+  presets: [{ label: 'Primes up to 30', input: { n: 30 } }, { label: 'What if the limit is a square? Up to 49', input: { n: 49 } }, { label: 'What if there are no primes? Up to 1', input: { n: 1 } }, { label: 'Bigger: up to 60', input: { n: 60 } }],
   random: (rng) => ({ n: randInt(rng, 1, 40) }),
   format: (i) => `n=${i.n}`,
   parse: (t) => { const n = Number(t.replace(/\D/g, '')); return t.trim() && n >= 1 && n <= 60 ? { n } : null; },
@@ -36,18 +36,19 @@ export const sieve: AlgoDef<In> = {
       nums.forEach((v, k) => { if (comp[v]) marks[k] = 'dim'; });
       if (p >= 2) marks[p - 2] = 'found';
       for (const [k, m] of Object.entries(extra)) marks[Number(k) - 2] = m;
-      return [{ kind: 'array' as const, title: 'numbers 2..n (dim = crossed out, green = prime p)', items: nums, marks }];
+      return [{ kind: 'array' as const, title: 'Numbers up to the limit (faded = crossed out, green = the prime we are using)', items: nums, marks }];
     };
     rec.frame({ line: 'init', note: n < 2 ? 'There are no numbers at or above 2, so there are no primes.' : `Start with every number from 2 to ${n} assumed prime.`, panels: view(0, {}), vars: { n } });
+    let crossed = 0;
     for (let p = 2; p * p <= n; p++) {
       rec.compare();
       if (comp[p]) continue;
       const hit: Record<number, Mark> = {};
-      for (let m = p * p; m <= n; m += p) { comp[m] = true; hit[m] = 'swap'; rec.write(); }
+      for (let m = p * p; m <= n; m += p) { comp[m] = true; hit[m] = 'swap'; rec.write(); crossed++; }
       rec.frame({ line: 'cross', note: `${p} is still unmarked, so it is prime. Cross out its multiples starting at ${p}^2 = ${p * p}; smaller multiples were already removed by smaller primes.`, panels: view(p, hit), vars: { p } });
     }
     const primes = nums.filter((v) => !comp[v]);
-    rec.frame({ line: 'done', note: `Everything left is prime: ${primes.join(', ') || 'none'}.`, panels: [{ kind: 'array', title: 'primes', items: primes, marks: Object.fromEntries(primes.map((_, k) => [k, 'found' as Mark])) }], vars: { count: primes.length } });
+    rec.frame({ line: 'done', note: `Everything left is prime: ${primes.join(', ') || 'none'}. That is ${primes.length} primes out of ${Math.max(0, n - 1)} numbers, found with only ${crossed} cross-outs and no division tests at all.`, panels: [{ kind: 'array', title: 'The primes that survived', items: primes, marks: Object.fromEntries(primes.map((_, k) => [k, 'found' as Mark])) }], vars: { count: primes.length } });
     return primes;
   },
   reference({ n }) {
