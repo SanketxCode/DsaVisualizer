@@ -1,6 +1,6 @@
 import type { AlgoDef, Mark } from '../engine/types';
 import { randInt } from '../engine/record';
-import { arrP, distinctVals, fromLevel, randTree, toLevel, treeP, type BT, type Lv } from './viz';
+import { arrP, itemsP, distinctVals, fromLevel, randTree, toLevel, treeP, type BT, type Lv } from './viz';
 
 const lvs = (t: Lv) => (t.length ? t.map((x) => (x === null ? 'null' : x)).join(' ') : '(empty)');
 const randLv = (rng: () => number, nLo: number, nHi: number, lo: number, hi: number): Lv => toLevel(randTree(rng, randInt(rng, nLo, nHi), () => randInt(rng, lo, hi)));
@@ -9,6 +9,7 @@ const allNodes = (root: BT | null) => { const o: BT[] = []; const go = (n: BT | 
 // ---------- Serialize / deserialize ----------
 export const serialize: AlgoDef<{ t: Lv }> = {
   id: 'tree-serialize',
+  layout: 'columns',
   title: 'Serialize and Deserialize a Binary Tree',
   summary: 'Write the tree as a preorder token list with a marker for every null child, then rebuild it by consuming the tokens in the same order.',
   intuition: 'A preorder walk alone is ambiguous, but if every missing child is written as a null marker, the shape is fully determined: reading a token either ends a branch (marker) or creates a node whose left subtree is read next, then its right. Serialize and deserialize are the same recursion running in lock step over the token stream.',
@@ -30,37 +31,36 @@ export const serialize: AlgoDef<{ t: Lv }> = {
     { key: 'done', text: 'return build();' },
   ],
   presets: [
-    { label: 'Classic', input: { t: [1, 2, 3, null, null, 4, 5] } },
-    { label: 'Left skew', input: { t: [3, 2, null, 1] } },
-    { label: 'Single node', input: { t: [7] } },
-    { label: 'Empty tree', input: { t: [] } },
+    { label: 'What if the tree has gaps?', input: { t: [1, 2, 3, null, null, 4, 5] } },
+    { label: 'What if every node leans left?', input: { t: [3, 2, null, 1] } },
+    { label: 'What if the tree is empty?', input: { t: [] } },
   ],
   random: (rng) => ({ t: randLv(rng, 0, 7, 0, 9) }),
   format: (i) => lvs(i.t),
   run({ t }, rec) {
     const root = fromLevel(t);
     const tokens: string[] = [];
-    rec.frame({ line: 'ser', note: 'Serialize with preorder (node, left, right) and write # for every missing child.', panels: [treeP(root, {}, {}, 'Tree to serialize'), arrP([], {}, [], 'Tokens')], vars: { n: allNodes(root).length } });
+    rec.frame({ line: 'ser', note: 'To save the tree as a flat list, visit each node, then its left side, then its right side, and write a # wherever a child is missing.', panels: [treeP(root, {}, {}, 'Tree to serialize'), arrP([], {}, [], 'Tokens')], vars: { n: allNodes(root).length } });
     const marks: Record<string, Mark> = {};
     const ser = (n: BT | null) => {
-      if (!n) { tokens.push('#'); rec.frame({ line: 'ser', note: 'Missing child: write # so the reader knows this branch ends here.', panels: [treeP(root, marks, {}, 'Tree to serialize'), arrP(tokens, { [tokens.length - 1]: 'swap' }, [], 'Tokens')], vars: { written: tokens.length } }); return; }
+      if (!n) { tokens.push('#'); rec.frame({ line: 'ser', note: 'Nothing here, so write # to tell the reader this branch stops.', panels: [treeP(root, marks, {}, 'Tree to serialize'), arrP(tokens, { [tokens.length - 1]: 'swap' }, [], 'Tokens')], vars: { written: tokens.length } }); return; }
       marks[n.id] = 'active'; tokens.push(String(n.v));
-      rec.frame({ line: 'ser', note: `Write ${n.v} before visiting its children (preorder), then its left subtree, then its right.`, panels: [treeP(root, marks, {}, 'Tree to serialize'), arrP(tokens, { [tokens.length - 1]: 'active' }, [], 'Tokens')], vars: { written: tokens.length } });
+      rec.frame({ line: 'ser', note: `Write ${n.v} first, then everything on its left, then everything on its right.`, panels: [treeP(root, marks, {}, 'Tree to serialize'), arrP(tokens, { [tokens.length - 1]: 'active' }, [], 'Tokens')], vars: { written: tokens.length } });
       ser(n.l); ser(n.r); marks[n.id] = 'done';
     };
     ser(root);
-    rec.frame({ line: 'sdone', note: `Serialized string: "${tokens.join(',')}" (${tokens.length} tokens = 2n + 1 for n = ${tokens.length >> 1} nodes).`, panels: [treeP(root, marks, {}, 'Tree'), arrP(tokens, Object.fromEntries(tokens.map((_, i) => [i, 'done' as Mark])), [], 'Tokens')], vars: { tokens: tokens.length } });
+    rec.frame({ line: 'sdone', note: `The tree is now a flat list of ${tokens.length} items: ${tokens.length >> 1} real nodes plus ${tokens.length - (tokens.length >> 1)} # markers for the gaps. Now read it back to rebuild the tree.`, panels: [treeP(root, marks, {}, 'Tree'), arrP(tokens, Object.fromEntries(tokens.map((_, i) => [i, 'done' as Mark])), [], 'Tokens')], vars: { tokens: tokens.length } });
     let i = 0, c = 0;
     let built: BT | null = null;
     const bm: Record<string, Mark> = {};
     const build = (p?: BT, side?: 'l' | 'r'): BT | null => {
       const tok = tokens[i++];
-      if (tok === '#') { rec.frame({ line: 'deser', note: `Token # at position ${i - 1}: this child is null, so return and let the parent move on to its other child.`, panels: [treeP(built, bm, {}, 'Tree rebuilt so far'), arrP(tokens, { [i - 1]: 'swap' }, [{ name: 'i', index: Math.min(i, tokens.length - 1) }], 'Tokens')], vars: { i } }); return null; }
+      if (tok === '#') { rec.frame({ line: 'deser', note: `Read a #: there is no child here, so go back up and let the parent fill its other side.`, panels: [treeP(built, bm, {}, 'Tree rebuilt so far'), arrP(tokens, { [i - 1]: 'swap' }, [{ name: 'i', index: Math.min(i, tokens.length - 1) }], 'Tokens')], vars: { i } }); return null; }
       const n: BT = { v: Number(tok), l: null, r: null, id: 'n' + c++ };
       if (!built) built = n;
       else if (p && side) p[side] = n;
       bm[n.id] = 'active';
-      rec.frame({ line: 'make', note: `Token ${tok}: create the node, then build its left subtree from the next tokens, then its right.`, panels: [treeP(built, bm, {}, 'Tree rebuilt so far'), arrP(tokens, { [i - 1]: 'active' }, [{ name: 'i', index: Math.min(i, tokens.length - 1) }], 'Tokens')], vars: { i } });
+      rec.frame({ line: 'make', note: `Read ${tok}: make a node, then use the next items to build its left side, then its right side.`, panels: [treeP(built, bm, {}, 'Tree rebuilt so far'), arrP(tokens, { [i - 1]: 'active' }, [{ name: 'i', index: Math.min(i, tokens.length - 1) }], 'Tokens')], vars: { i } });
       build(n, 'l');
       build(n, 'r');
       bm[n.id] = 'done';
@@ -68,7 +68,7 @@ export const serialize: AlgoDef<{ t: Lv }> = {
     };
     const rebuilt = build();
     const level = toLevel(rebuilt);
-    rec.frame({ line: 'done', note: 'All tokens consumed and the tree is rebuilt with the same shape and values.', panels: [treeP(rebuilt, Object.fromEntries(allNodes(rebuilt).map((n) => [n.id, 'found' as Mark])), {}, 'Deserialized tree')], vars: { consumed: i } });
+    rec.frame({ line: 'done', note: `Takeaway: reading the ${tokens.length} items in order rebuilt exactly the same tree. The # markers are what pin down the shape.`, panels: [treeP(rebuilt, Object.fromEntries(allNodes(rebuilt).map((n) => [n.id, 'found' as Mark])), {}, 'Deserialized tree')], vars: { consumed: i } });
     return { s: tokens.join(','), level };
   },
   reference({ t }) {
@@ -83,6 +83,7 @@ export const serialize: AlgoDef<{ t: Lv }> = {
 // ---------- Maximum path sum ----------
 export const maxPathSum: AlgoDef<{ t: Lv }> = {
   id: 'tree-max-path-sum',
+  layout: 'columns',
   title: 'Binary Tree Maximum Path Sum',
   summary: 'For every node compute the best downward chain that starts there (the gain it can offer its parent), and separately test the best bent path that uses the node as its top.',
   intuition: 'A path has a highest node, where it may bend and use both sides. So each node answers two different questions: (1) to my parent, the best single-sided chain I can extend (value + max(left gain, right gain), never below 0 because a negative branch is simply dropped); (2) to the global answer, the best path bending at me (value + left gain + right gain).',
@@ -103,10 +104,9 @@ export const maxPathSum: AlgoDef<{ t: Lv }> = {
     { key: 'done', text: 'return best;' },
   ],
   presets: [
-    { label: 'Bends at the root', input: { t: [-10, 9, 20, null, null, 15, 7] } },
-    { label: 'All negative', input: { t: [-3, -2, -5] } },
-    { label: 'Single node', input: { t: [5] } },
-    { label: 'Bigger mixed', input: { t: [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1] } },
+    { label: 'What if the best path skips a bad root?', input: { t: [-10, 9, 20, null, null, 15, 7] } },
+    { label: 'What if every value is negative?', input: { t: [-3, -2, -5] } },
+    { label: 'What if the tree is bigger and mixed?', input: { t: [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1] } },
   ],
   random: (rng) => ({ t: randLv(rng, 1, 8, -8, 9) }),
   format: (i) => lvs(i.t),
@@ -116,7 +116,7 @@ export const maxPathSum: AlgoDef<{ t: Lv }> = {
     const tags: Record<string, string> = {};
     let best = -Infinity;
     let bestId = '';
-    const view = () => [treeP(root, marks, tags, 'Tag = gain offered to the parent; green node = best bend so far')];
+    const view = () => [treeP(root, marks, tags, 'The tree (tag = what a node offers its parent, green = best bend)'), itemsP('Best path sum so far', [best === -Infinity ? 'none yet' : best], 'set')];
     rec.frame({ line: 'kids', note: 'Post-order: each node needs the gains of both children before it can decide anything.', panels: view(), vars: { best: '-inf' } });
     const gain = (n: BT | null): number => {
       if (!n) return 0;
@@ -125,18 +125,18 @@ export const maxPathSum: AlgoDef<{ t: Lv }> = {
       const R = Math.max(0, gain(n.r));
       marks[n.id] = 'active';
       rec.compare();
-      rec.frame({ line: 'kids', note: `At ${n.v}: left gain ${L}, right gain ${R} (a negative side is clamped to 0, meaning "do not take it").`, panels: view(), vars: { node: n.v, L, R, best: best === -Infinity ? '-inf' : best } });
+      rec.frame({ line: 'kids', note: `At ${n.v}: left gain ${L}, right gain ${R} (a side that would only lose points counts as 0, meaning "skip it").`, panels: view(), vars: { node: n.v, L, R, best: best === -Infinity ? '-inf' : best } });
       const bend = n.v + L + R;
       if (bend > best) { best = bend; if (bestId) marks[bestId] = 'done'; bestId = n.id; }
       const g = n.v + Math.max(L, R);
       rec.frame({ line: 'bend', note: `A path bending at ${n.v} sums to ${n.v} + ${L} + ${R} = ${bend}. Best so far: ${best}.`, panels: view(), vars: { node: n.v, bend, best } });
       tags[n.id] = `gain ${g}`;
       if (n.id !== bestId) marks[n.id] = 'done'; else marks[n.id] = 'found';
-      rec.frame({ line: 'ret', note: `The parent can only extend ONE side: offer ${n.v} + max(${L}, ${R}) = ${g}. Taking both sides would make a fork that the parent cannot continue.`, panels: view(), vars: { node: n.v, gain: g } });
+      rec.frame({ line: 'ret', note: `A path going up to the parent can follow only ONE side, so ${n.v} offers its better side: ${g}. Using both sides would make a fork the parent cannot continue.`, panels: view(), vars: { node: n.v, gain: g } });
       return g;
     };
     gain(root);
-    rec.frame({ line: 'done', note: `The maximum path sum over all bending points is ${best}.`, panels: view(), vars: { best } });
+    rec.frame({ line: 'done', note: `Takeaway: the best path adds up to ${best}. Each node offered its parent one side but also checked the path bending at itself, and it needed only one visit per node.`, panels: view(), vars: { best } });
     return best;
   },
   reference({ t }) {
@@ -158,6 +158,7 @@ export const maxPathSum: AlgoDef<{ t: Lv }> = {
 interface MN { v: number; id: string; l: MN | null; r: MN | null }
 export const morris: AlgoDef<{ t: Lv }> = {
   id: 'tree-morris',
+  layout: 'columns',
   title: 'Morris Inorder Traversal (O(1) space)',
   summary: 'Traverse a binary tree inorder with no recursion and no stack by temporarily threading each in-order predecessor back to its ancestor, then removing the thread.',
   intuition: 'Recursion remembers where to come back to after finishing a left subtree. Morris stores that return address inside the tree itself: the rightmost node of the left subtree (the inorder predecessor) has a free right pointer, so point it at the current node. When we later arrive at the current node through that thread, we know the left subtree is done, remove the thread and move right.',
@@ -179,10 +180,8 @@ export const morris: AlgoDef<{ t: Lv }> = {
     { key: 'done', text: 'while (cur) ...  // finished, tree restored' },
   ],
   presets: [
-    { label: 'Small BST', input: { t: [4, 2, 6, 1, 3, 5, 7] } },
-    { label: 'Left skew', input: { t: [3, 2, null, 1] } },
-    { label: 'Right skew (no threads)', input: { t: [1, null, 2, null, 3] } },
-    { label: 'Single node', input: { t: [1] } },
+    { label: 'What if the tree is full and balanced?', input: { t: [4, 2, 6, 1, 3, 5, 7] } },
+    { label: 'What if there is nothing on the left?', input: { t: [1, null, 2, null, 3] } },
   ],
   random: (rng) => ({ t: randLv(rng, 1, 8, 0, 9) }),
   format: (i) => lvs(i.t),
@@ -198,34 +197,34 @@ export const morris: AlgoDef<{ t: Lv }> = {
     const view = (cur: MN | null) => {
       const m = { ...marks };
       if (cur) m[cur.id] = 'active';
-      return [treeP(shape, m, threads, 'Tag shows a live thread (a temporary pointer back to an ancestor)'), arrP(order, Object.fromEntries(order.map((_, i) => [i, 'done' as Mark])), [], 'Inorder output')];
+      return [treeP(shape, m, threads, 'The tree (a tag marks a temporary shortcut back up)'), arrP(order, Object.fromEntries(order.map((_, i) => [i, 'done' as Mark])), [], 'Visited so far, left to right')];
     };
     let cur: MN | null = live;
-    rec.frame({ line: 'noleft', note: 'Start at the root. There is no stack and no recursion: only the tree pointers themselves are used.', panels: view(cur), vars: { cur: cur.v } });
+    rec.frame({ line: 'noleft', note: 'Start at the root. No list of places to return to is kept; the tree borrows its own empty spots as shortcuts back.', panels: view(cur), vars: { cur: cur.v } });
     while (cur) {
       if (!cur.l) {
         order.push(cur.v); marks[cur.id] = 'done'; rec.write();
-        rec.frame({ line: 'noleft', note: `${cur.v} has no left subtree, so everything before it is already output: visit it, then go right (which may follow a thread back up).`, panels: view(cur), vars: { cur: cur.v } });
+        rec.frame({ line: 'noleft', note: `${cur.v} has nothing on its left, so everything before it is already done. Visit it, then step right (this may follow a shortcut back up).`, panels: view(cur), vars: { cur: cur.v } });
         cur = cur.r;
       } else {
         let pred: MN = cur.l;
         while (pred.r && pred.r !== cur) pred = pred.r;
         rec.compare();
-        rec.frame({ line: 'find', note: `Left subtree exists. Its inorder predecessor of ${cur.v} is ${pred.v} (the rightmost node of the left subtree).`, panels: view(cur), vars: { cur: cur.v, pred: pred.v } });
+        rec.frame({ line: 'find', note: `${cur.v} has a left side to finish first. The last node we will visit there is ${pred.v}, the far right end of that side.`, panels: view(cur), vars: { cur: cur.v, pred: pred.v } });
         if (!pred.r) {
           pred.r = cur; threads[pred.id] = `thread to ${cur.v}`; rec.write();
-          rec.frame({ line: 'thread', note: `${pred.v}'s right pointer is free, so thread it to ${cur.v}. This is the return address that recursion would have kept on a stack. Now descend left.`, panels: view(cur), vars: { cur: cur.v, pred: pred.v } });
+          rec.frame({ line: 'thread', note: `${pred.v} has an empty right spot, so leave a shortcut from it back to ${cur.v}. This is the note to self that says where to come back to. Now go left.`, panels: view(cur), vars: { cur: cur.v, pred: pred.v } });
           cur = cur.l;
         } else {
           pred.r = null; delete threads[pred.id]; rec.write();
           order.push(cur.v); marks[cur.id] = 'done';
-          rec.frame({ line: 'unthread', note: `We arrived back at ${cur.v} through the thread, so its left subtree is fully visited. Remove the thread (restoring the tree), visit ${cur.v} and go right.`, panels: view(cur), vars: { cur: cur.v, pred: pred.v } });
+          rec.frame({ line: 'unthread', note: `The shortcut brought us back to ${cur.v}, so its left side is finished. Remove the shortcut (the tree is restored), visit ${cur.v}, then go right.`, panels: view(cur), vars: { cur: cur.v, pred: pred.v } });
           cur = cur.r;
         }
       }
     }
     const restored = JSON.stringify(toLevel(live as unknown as BT)) === JSON.stringify(toLevel(fromLevel(t)));
-    rec.frame({ line: 'done', note: `Traversal complete with O(1) extra space, and every thread was removed (tree restored: ${restored}).`, panels: view(null), vars: { restored } });
+    rec.frame({ line: 'done', note: `Takeaway: all ${order.length} nodes were visited in order using no stack at all, and every temporary shortcut was removed (tree restored: ${restored ? 'yes' : 'no'}).`, panels: view(null), vars: { restored } });
     return { order, restored };
   },
   reference({ t }) {
@@ -243,6 +242,7 @@ const upd = (n: AN) => { n.h = 1 + Math.max(hh(n.l), hh(n.r)); };
 const bf = (n: AN | null) => (n ? hh(n.l) - hh(n.r) : 0);
 export const avl: AlgoDef<{ a: number[] }> = {
   id: 'tree-avl',
+  layout: 'columns',
   title: 'AVL Tree Rotations',
   summary: 'A BST that repairs itself: after each insert, any node whose subtrees differ in height by more than 1 is fixed by one or two rotations (the four cases LL, RR, LR, RL).',
   intuition: 'A plain BST can degrade into a linked list. AVL keeps heights balanced (|left height - right height| <= 1 everywhere), which pins the height at O(log n). A rotation changes the shape locally while preserving the inorder order, so the BST property survives. LL and RR need one rotation; the zig-zag cases LR and RL first rotate the child to turn them into LL or RR.',
@@ -266,11 +266,9 @@ export const avl: AlgoDef<{ a: number[] }> = {
     { key: 'done', text: 'return node;   // new subtree root' },
   ],
   presets: [
-    { label: 'LL case: 3 2 1', input: { a: [3, 2, 1] } },
-    { label: 'RR case: 1 2 3', input: { a: [1, 2, 3] } },
-    { label: 'LR case: 3 1 2', input: { a: [3, 1, 2] } },
-    { label: 'RL case: 1 3 2', input: { a: [1, 3, 2] } },
-    { label: 'Sorted run of 7', input: { a: [1, 2, 3, 4, 5, 6, 7] } },
+    { label: 'What if numbers arrive in sorted order (1 to 7)?', input: { a: [1, 2, 3, 4, 5, 6, 7] } },
+    { label: 'What if the tree leans one way (3, 2, 1)?', input: { a: [3, 2, 1] } },
+    { label: 'What if the lean zig-zags (3, 1, 2)?', input: { a: [3, 1, 2] } },
   ],
   random: (rng) => ({ a: distinctVals(rng, randInt(rng, 1, 7), 1, 20) }),
   format: (i) => i.a.join(' '),
@@ -278,11 +276,14 @@ export const avl: AlgoDef<{ a: number[] }> = {
     let c = 0;
     let root: AN | null = null;
     const marks: Record<string, Mark> = {};
+    let plain: BT | null = null;
+    const plainH = (n: BT | null): number => (n ? 1 + Math.max(plainH(n.l), plainH(n.r)) : 0);
+    const plainIns = (n: BT | null, v: number): BT => { if (!n) return { v, l: null, r: null, id: 'p' + v }; if (v < n.v) n.l = plainIns(n.l, v); else n.r = plainIns(n.r, v); return n; };
     const view = (title: string) => {
       const tags: Record<string, string> = {};
-      const walk = (n: AN | null) => { if (!n) return; tags[n.id] = `h${n.h} b${bf(n)}`; walk(n.l); walk(n.r); };
+      const walk = (n: AN | null) => { if (!n) return; tags[n.id] = `h${n.h} ${bf(n) === 0 ? 'even' : bf(n) > 0 ? 'L+' + bf(n) : 'R+' + -bf(n)}`; walk(n.l); walk(n.r); };
       walk(root);
-      return [treeP(root as unknown as BT, marks, tags, title)];
+      return [treeP(root as unknown as BT, marks, tags, title), treeP(plain, {}, {}, `The same numbers in a plain tree with no repairs (height ${plainH(plain)})`)];
     };
     const rotR = (y: AN): AN => { const x = y.l!; y.l = x.r; x.r = y; upd(y); upd(x); return x; };
     const rotL = (x: AN): AN => { const y = x.r!; x.r = y.l; y.l = x; upd(x); upd(y); return y; };
@@ -296,7 +297,7 @@ export const avl: AlgoDef<{ a: number[] }> = {
       marks[n.id] = 'swap';
       const kind = b > 1 ? (bf(n.l) >= 0 ? 'll' : 'lr') : (bf(n.r) <= 0 ? 'rr' : 'rl');
       const names = { ll: 'LL (left-left)', rr: 'RR (right-right)', lr: 'LR (left-right zig-zag)', rl: 'RL (right-left zig-zag)' };
-      rec.frame({ line: 'check', note: `${n.v} is unbalanced: balance factor ${b}. The heavy side is ${b > 1 ? 'left' : 'right'}, and its child leans ${kind === 'll' || kind === 'rr' ? 'the same way' : 'the opposite way'}, so this is the ${names[kind]} case.`, panels: view('Unbalanced node is red; tags are height and balance'), vars: { node: n.v, balance: b } });
+      rec.frame({ line: 'check', note: `${n.v} is unbalanced: balance factor ${b}. The heavy side is ${b > 1 ? 'left' : 'right'}, and its child leans ${kind === 'll' || kind === 'rr' ? 'the same way' : 'the opposite way'}, so this is the ${names[kind]} case.`, panels: view('Self-balancing tree (red node is too lopsided; tag = height and lean)'), vars: { node: n.v, balance: b } });
       let out: AN;
       if (kind === 'll') out = rotR(n);
       else if (kind === 'rr') out = rotL(n);
@@ -308,15 +309,16 @@ export const avl: AlgoDef<{ a: number[] }> = {
       return out;
     };
     let rot: { kind: 'll' | 'rr' | 'lr' | 'rl'; text: string; id: string } | null = null;
-    rec.frame({ line: 'insert', note: `Insert ${a.join(', ')} one at a time, repairing balance after each. Tags show height (h) and balance factor (b).`, panels: view('AVL tree'), vars: { n: a.length } });
+    rec.frame({ line: 'insert', note: `Add ${a.join(', ')} one at a time. The left tree repairs itself after each add; the right one never does, so you can compare.`, panels: view('Self-balancing tree (tag = height and lean)'), vars: { n: a.length } });
     for (const v of a) {
       Object.keys(marks).forEach((k) => delete marks[k]);
       rot = null;
       root = ins(root, v);
+      plain = plainIns(plain, v);
       if (rot) {
         const r: { kind: 'll' | 'rr' | 'lr' | 'rl'; text: string; id: string } = rot;
         marks[r.id] = 'active';
-        rec.frame({ line: r.kind, note: `${r.text} The inorder order is unchanged, so it is still a valid BST, and the heights are now balanced.`, panels: view('After the rotation'), vars: { inserted: v, height: hh(root) } });
+        rec.frame({ line: r.kind, note: `${r.text} The inorder order is unchanged, so it is still a valid BST, and the heights are now balanced.`, panels: view('Self-balancing tree after the repair'), vars: { inserted: v, height: hh(root) } });
       } else {
         rec.frame({ line: 'insert', note: `Inserted ${v}; every ancestor still has balance factor -1, 0 or 1, so no rotation is needed.`, panels: view('AVL tree'), vars: { inserted: v, height: hh(root) } });
       }
@@ -334,7 +336,7 @@ export const avl: AlgoDef<{ a: number[] }> = {
       return 1 + Math.max(lh, rh);
     };
     chk(root, -Infinity, Infinity);
-    rec.frame({ line: 'done', note: `Final height ${hh(root)} for ${a.length} keys. Inorder is sorted and every node is balanced: ${valid}.`, panels: view('Final AVL tree'), vars: { valid, height: hh(root) } });
+    rec.frame({ line: 'done', note: `Takeaway: with ${a.length} numbers the self-balancing tree is ${hh(root)} level${hh(root) === 1 ? '' : 's'} tall, while the unrepaired tree is ${plainH(plain)}. Fewer levels means every search takes fewer steps.`, panels: view('Self-balancing tree (final)'), vars: { valid, height: hh(root) } });
     return { inorder, valid };
   },
   reference({ a }) { return { inorder: [...a].sort((x, y) => x - y), valid: true }; },

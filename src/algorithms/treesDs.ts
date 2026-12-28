@@ -10,6 +10,7 @@ interface SN { lo: number; hi: number; sum: number; l: SN | null; r: SN | null }
 const sid = (n: SN) => `${n.lo}_${n.hi}`;
 export const segment: AlgoDef<{ a: number[]; ops: Op[] }> = {
   id: 'tree-segment',
+  layout: 'columns',
   title: 'Segment Tree: Range Sum and Point Update',
   summary: 'A binary tree where each node stores the sum of a range of the array; range queries combine O(log n) nodes and a point update fixes one root-to-leaf path.',
   intuition: 'Any range can be cut into a few pre-computed blocks if the blocks are halves, quarters, and so on. A query descends: a node fully inside the query contributes its stored sum at once, a node fully outside contributes nothing, and only partial overlaps split further, and there are at most two of those per level. An update changes one leaf and recomputes the sums of its ancestors.',
@@ -32,9 +33,9 @@ export const segment: AlgoDef<{ a: number[]; ops: Op[] }> = {
     { key: 'done', text: 'return answers;' },
   ],
   presets: [
-    { label: 'Queries and an update', input: { a: [2, 1, 5, 3, 4], ops: [{ t: 'q', l: 1, r: 3 }, { t: 'u', i: 2, v: 10 }, { t: 'q', l: 1, r: 3 }] } },
-    { label: 'Whole range', input: { a: [1, 2, 3, 4], ops: [{ t: 'q', l: 0, r: 3 }] } },
-    { label: 'Single element', input: { a: [7], ops: [{ t: 'q', l: 0, r: 0 }, { t: 'u', i: 0, v: 9 }, { t: 'q', l: 0, r: 0 }] } },
+    { label: 'What if a value changes between two identical questions?', input: { a: [2, 1, 5, 3, 4], ops: [{ t: 'q', l: 1, r: 3 }, { t: 'u', i: 2, v: 10 }, { t: 'q', l: 1, r: 3 }] } },
+    { label: 'What if you ask for the whole range?', input: { a: [1, 2, 3, 4], ops: [{ t: 'q', l: 0, r: 3 }] } },
+    { label: 'What if the range is awkward (starts and ends mid-block)?', input: { a: [4, 1, 7, 2, 9, 3, 5, 6], ops: [{ t: 'q', l: 1, r: 6 }] } },
   ],
   random: (rng) => {
     const a = randArr(rng, 1, 6, 0, 9);
@@ -62,8 +63,8 @@ export const segment: AlgoDef<{ a: number[]; ops: Op[] }> = {
       go(root);
       return { kind: 'tree' as const, title, root: sid(root), nodes, marks: { ...marks }, tags: { ...tags } };
     };
-    const view = (title = 'Node value = sum of its range (tag)', hi: number[] = []) => [panel(title), arrP(a, Object.fromEntries(hi.map((i) => [i, 'active' as Mark])), [], 'Array')];
-    rec.frame({ line: 'build', note: `Built bottom-up: each leaf holds one array value and each parent holds the sum of its two children, so the root holds the total ${root.sum}.`, panels: view(), vars: { total: root.sum } });
+    const view = (title = 'Each box holds the total of the range in its tag', hi: number[] = []) => [panel(title), arrP(a, Object.fromEntries(hi.map((i) => [i, 'active' as Mark])), [], 'The numbers')];
+    rec.frame({ line: 'build', note: `Each bottom box holds one number and each box above holds the total of its two children, so the top box holds everything: ${root.sum}. Ranges are now answered by adding a few ready-made totals.`, panels: view(), vars: { total: root.sum } });
     const answers: number[] = [];
     for (const op of ops) {
       Object.keys(marks).forEach((k) => delete marks[k]);
@@ -72,30 +73,30 @@ export const segment: AlgoDef<{ a: number[]; ops: Op[] }> = {
         const q = (n: SN): number => {
           const id = sid(n);
           rec.compare();
-          if (n.hi < op.l || n.lo > op.r) { marks[id] = 'dim'; rec.frame({ line: 'disjoint', note: `[${n.lo}..${n.hi}] does not overlap [${op.l}..${op.r}]: contributes 0, no need to look inside.`, panels: view(`Query ${op.l}..${op.r}`, range(op.l, op.r)), vars: { acc } }); return 0; }
-          if (op.l <= n.lo && n.hi <= op.r) { marks[id] = 'found'; acc += n.sum; rec.frame({ line: 'cover', note: `[${n.lo}..${n.hi}] lies entirely inside the query, so its stored sum ${n.sum} is used directly without descending. Running total ${acc}.`, panels: view(`Query ${op.l}..${op.r}`, range(op.l, op.r)), vars: { acc } }); return n.sum; }
+          if (n.hi < op.l || n.lo > op.r) { marks[id] = 'dim'; rec.frame({ line: 'disjoint', note: `Positions ${n.lo} to ${n.hi} are outside the question, so they add nothing and we do not look inside.`, panels: view(`Query ${op.l}..${op.r}`, range(op.l, op.r)), vars: { acc } }); return 0; }
+          if (op.l <= n.lo && n.hi <= op.r) { marks[id] = 'found'; acc += n.sum; rec.frame({ line: 'cover', note: `Positions ${n.lo} to ${n.hi} are completely inside the question, so we grab the ready-made total ${n.sum} without looking inside. Running total ${acc}.`, panels: view(`Query ${op.l}..${op.r}`, range(op.l, op.r)), vars: { acc } }); return n.sum; }
           marks[id] = 'active';
-          rec.frame({ line: 'split', note: `[${n.lo}..${n.hi}] overlaps the query only partly, so ask both halves.`, panels: view(`Query ${op.l}..${op.r}`, range(op.l, op.r)), vars: { acc } });
+          rec.frame({ line: 'split', note: `Positions ${n.lo} to ${n.hi} are only partly inside the question, so ask each half separately.`, panels: view(`Query ${op.l}..${op.r}`, range(op.l, op.r)), vars: { acc } });
           const s = q(n.l!) + q(n.r!);
           marks[id] = 'visited';
           return s;
         };
         const res = q(root);
         answers.push(res);
-        rec.frame({ line: 'done', note: `sum(${op.l}..${op.r}) = ${res}, assembled from the green blocks only.`, panels: view(`Query ${op.l}..${op.r}`, range(op.l, op.r)), vars: { answer: res } });
+        rec.frame({ line: 'done', note: `Takeaway: positions ${op.l} to ${op.r} add up to ${res}. Only the green boxes were added, so the answer came from ${Object.values(marks).filter((m) => m === 'found').length} ready-made total${Object.values(marks).filter((m) => m === 'found').length === 1 ? '' : 's'} instead of ${op.r - op.l + 1} separate number${op.r === op.l ? '' : 's'}.`, panels: view(`Query ${op.l}..${op.r}`, range(op.l, op.r)), vars: { answer: res } });
       } else {
         a[op.i] = op.v;
         const path: SN[] = [];
         const up = (n: SN) => {
           path.push(n);
           marks[sid(n)] = 'active';
-          if (n.lo === n.hi) { n.sum = op.v; rec.write(); rec.frame({ line: 'update', note: `Reached leaf ${op.i}: set it to ${op.v}.`, panels: view(`Update a[${op.i}] = ${op.v}`, [op.i]), vars: { i: op.i } }); }
+          if (n.lo === n.hi) { n.sum = op.v; rec.write(); rec.frame({ line: 'update', note: `Reached the bottom box for position ${op.i}: change it to ${op.v}.`, panels: view(`Update a[${op.i}] = ${op.v}`, [op.i]), vars: { i: op.i } }); }
           else {
-            rec.frame({ line: 'update', note: `Index ${op.i} is in [${n.lo}..${n.hi}]: go to the half that contains it.`, panels: view(`Update a[${op.i}] = ${op.v}`, [op.i]), vars: { i: op.i } });
+            rec.frame({ line: 'update', note: `Position ${op.i} lives in the range ${n.lo} to ${n.hi}, so follow the half that holds it.`, panels: view(`Update a[${op.i}] = ${op.v}`, [op.i]), vars: { i: op.i } });
             up(op.i <= ((n.lo + n.hi) >> 1) ? n.l! : n.r!);
             n.sum = n.l!.sum + n.r!.sum; rec.write();
             marks[sid(n)] = 'swap';
-            rec.frame({ line: 'update', note: `Coming back up: recompute [${n.lo}..${n.hi}] = ${n.l!.sum} + ${n.r!.sum} = ${n.sum}. Only the ancestors of the changed leaf can be stale.`, panels: view(`Update a[${op.i}] = ${op.v}`, [op.i]), vars: { sum: n.sum } });
+            rec.frame({ line: 'update', note: `Coming back up: redo this total as ${n.l!.sum} + ${n.r!.sum} = ${n.sum}. Only the boxes above the changed number can be out of date, so nothing else is touched.`, panels: view(`Update a[${op.i}] = ${op.v}`, [op.i]), vars: { sum: n.sum } });
           }
         };
         up(root);
@@ -117,6 +118,7 @@ type FOp = { t: 'q'; i: number } | { t: 'u'; i: number; d: number };
 const fStr = (o: FOp) => (o.t === 'q' ? `prefix(${o.i})` : `add(${o.i}, ${o.d})`);
 export const fenwick: AlgoDef<{ a: number[]; ops: FOp[] }> = {
   id: 'tree-fenwick',
+  layout: 'columns',
   title: 'Fenwick Tree (Binary Indexed Tree)',
   summary: 'An array of partial sums where index i is responsible for the last lowbit(i) elements ending at i; prefix sums and point updates both take O(log n) by jumping with i += lowbit(i) and i -= lowbit(i).',
   intuition: 'Write the prefix length in binary: 6 = 110 = 4 + 2, so the prefix of 6 elements is the block of 4 ending at 4 plus the block of 2 ending at 6. tree[i] stores exactly the block of size lowbit(i) that ends at i, so a query strips the lowest set bit each step. An update must reach every block that contains the changed index, which is found by adding the lowest set bit.',
@@ -137,9 +139,9 @@ export const fenwick: AlgoDef<{ a: number[]; ops: FOp[] }> = {
     { key: 'done', text: 'return answers;' },
   ],
   presets: [
-    { label: 'Prefix and update', input: { a: [3, 2, -1, 6, 5, 4, -3], ops: [{ t: 'q', i: 6 }, { t: 'u', i: 3, d: 5 }, { t: 'q', i: 6 }] } },
-    { label: 'Power of two length', input: { a: [1, 2, 3, 4], ops: [{ t: 'q', i: 4 }, { t: 'q', i: 3 }] } },
-    { label: 'Single element', input: { a: [5], ops: [{ t: 'q', i: 1 }, { t: 'u', i: 1, d: 2 }, { t: 'q', i: 1 }] } },
+    { label: 'What if a number changes between two identical questions?', input: { a: [3, 2, -1, 6, 5, 4, -3], ops: [{ t: 'q', i: 6 }, { t: 'u', i: 3, d: 5 }, { t: 'q', i: 6 }] } },
+    { label: 'What if the length is a power of two?', input: { a: [1, 2, 3, 4], ops: [{ t: 'q', i: 4 }, { t: 'q', i: 3 }] } },
+    { label: 'What if the question reaches the very end?', input: { a: [2, 7, 1, 8, 2, 8, 1, 8], ops: [{ t: 'q', i: 7 }] } },
   ],
   random: (rng) => {
     const a = randArr(rng, 1, 8, -5, 9);
@@ -153,17 +155,17 @@ export const fenwick: AlgoDef<{ a: number[]; ops: FOp[] }> = {
     const low = (i: number) => i & -i;
     const bin = (i: number) => i.toString(2);
     const cover = (i: number) => `(${i - low(i)}, ${i}]`;
-    const view = (hi: Record<number, Mark> = {}, title = 'tree[i] covers the block shown below it') => [
-      arrP(a, {}, [], 'Original array (positions 1 to n)'),
+    const view = (hi: Record<number, Mark> = {}, title = 'Stored totals (each covers the block shown below it)') => [
+      arrP(a, {}, [], 'The numbers (positions start at 1)'),
       arrP(tree.slice(1), Object.fromEntries(Object.entries(hi).map(([k, m]) => [Number(k) - 1, m])), [], title),
-      arrP(Array.from({ length: n }, (_, k) => cover(k + 1)), {}, [], 'Block covered by tree[i] (positions, i - lowbit(i) < p <= i)'),
+      arrP(Array.from({ length: n }, (_, k) => cover(k + 1)), {}, [], 'Which positions each stored total covers'),
     ];
     for (let i = 1; i <= n; i++) {
       tree[i] += a[i - 1];
       const j = i + low(i);
       if (j <= n) tree[j] += tree[i];
       rec.write();
-      rec.frame({ line: 'build', note: `Add a[${i}] = ${a[i - 1]} into tree[${i}]${j <= n ? `, then push tree[${i}] = ${tree[i]} to its parent block tree[${j}] (${i} + lowbit ${low(i)})` : ' (no parent block inside the array)'}. Linear-time build.`, panels: view({ [i]: 'active', ...(j <= n ? { [j]: 'compare' as Mark } : {}) }, 'Building tree[]'), vars: { i, parent: j <= n ? j : 'none' } });
+      rec.frame({ line: 'build', note: `Add a[${i}] = ${a[i - 1]} into tree[${i}]${j <= n ? `, then push tree[${i}] = ${tree[i]} to its parent block tree[${j}] (${i} + lowbit ${low(i)})` : ' (no parent block inside the array)'}. Linear-time build.`, panels: view({ [i]: 'active', ...(j <= n ? { [j]: 'compare' as Mark } : {}) }, 'Building the stored totals'), vars: { i, parent: j <= n ? j : 'none' } });
     }
     const answers: number[] = [];
     const cur = [...a];
@@ -171,22 +173,22 @@ export const fenwick: AlgoDef<{ a: number[]; ops: FOp[] }> = {
       if (op.t === 'q') {
         let s = 0, i = op.i;
         const used: Record<number, Mark> = {};
-        rec.frame({ line: 'query', note: `prefix(${op.i}): ${op.i} is ${bin(op.i)} in binary. Each step adds the block ending at i, then removes the lowest set bit.`, panels: view({}, `Query prefix(${op.i})`), vars: { i } });
+        rec.frame({ line: 'query', note: `Question: add the first ${op.i} numbers. Written in binary, ${op.i} is ${bin(op.i)}, and each 1 in it stands for one ready-made block to add.`, panels: view({}, `Query prefix(${op.i})`), vars: { i } });
         while (i > 0) {
           s += tree[i]; used[i] = 'found';
           rec.compare();
-          rec.frame({ line: 'query', note: `Take tree[${i}] = ${tree[i]} (block ${cover(i)}). Running sum ${s}. Next i = ${i} - ${low(i)} = ${i - low(i)}.`, panels: view({ ...used, [i]: 'active' }, `Query prefix(${op.i})`), vars: { i, sum: s } });
+          rec.frame({ line: 'query', note: `Grab the stored total ${tree[i]} for the block ${cover(i)}. Running sum ${s}. Then jump back to position ${i - low(i)}, just before this block.`, panels: view({ ...used, [i]: 'active' }, `Query prefix(${op.i})`), vars: { i, sum: s } });
           i -= low(i);
         }
         answers.push(s);
-        rec.frame({ line: 'done', note: `i reached 0: prefix(${op.i}) = ${s}, from only ${Object.keys(used).length} block${Object.keys(used).length === 1 ? '' : 's'}.`, panels: view(used, `Query prefix(${op.i})`), vars: { answer: s } });
+        rec.frame({ line: 'done', note: `Takeaway: the first ${op.i} numbers add up to ${s}, found with only ${Object.keys(used).length} stored total${Object.keys(used).length === 1 ? '' : 's'} instead of ${op.i} separate additions.`, panels: view(used, `Query prefix(${op.i})`), vars: { answer: s } });
       } else {
         cur[op.i - 1] += op.d; a[op.i - 1] += op.d;
         let i = op.i;
         const used: Record<number, Mark> = {};
         while (i <= n) {
           tree[i] += op.d; used[i] = 'swap'; rec.write();
-          rec.frame({ line: 'update', note: `Block ${cover(i)} contains position ${op.i}, so add ${op.d} to tree[${i}] (now ${tree[i]}). Next i = ${i} + ${low(i)} = ${i + low(i)}.`, panels: view({ ...used, [i]: 'active' }, `Update add(${op.i}, ${op.d})`), vars: { i, d: op.d } });
+          rec.frame({ line: 'update', note: `The block ${cover(i)} contains position ${op.i}, so its stored total changes by ${op.d} (now ${tree[i]}). Then hop to the next bigger block that also contains it: position ${i + low(i)}.`, panels: view({ ...used, [i]: 'active' }, `Update add(${op.i}, ${op.d})`), vars: { i, d: op.d } });
           i += low(i);
         }
       }

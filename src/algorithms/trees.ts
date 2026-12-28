@@ -208,6 +208,7 @@ export const bstOps: AlgoDef<BstIn> = {
 // ---------- Height and diameter ----------
 export const heightDiameter: AlgoDef<{ t: Lv }> = {
   id: 'tree-height-diameter',
+  layout: 'columns',
   title: 'Height and Diameter',
   summary: 'One postorder pass: each node computes its height from its children and, at the same time, checks whether the longest path bending at that node is a new best.',
   intuition: 'The longest path in a tree bends at exactly one node (its highest point). Through a node the path is left height + right height. So while returning heights upward, update a global best with lh + rh.',
@@ -229,10 +230,10 @@ export const heightDiameter: AlgoDef<{ t: Lv }> = {
     { key: 'done', text: 'return { height, diameter: best };' },
   ],
   presets: [
-    { label: 'Diameter avoids the root', input: { t: [1, 2, null, 3, 4, 5, null, 6, null, null, 7] } },
-    { label: 'Balanced', input: { t: [1, 2, 3, 4, 5, 6, 7] } },
-    { label: 'Single node', input: { t: [1] } },
-    { label: 'Empty', input: { t: [] } },
+    { label: 'What if the longest path skips the root?', input: { t: [1, 2, null, 3, 4, 5, null, 6, null, null, 7] } },
+    { label: 'What if the tree is perfectly balanced?', input: { t: [1, 2, 3, 4, 5, 6, 7] } },
+    { label: 'What if the tree is a single long chain?', input: { t: [1, 2, null, 3, null, 4, null, 5] } },
+    { label: 'What if there is only one node?', input: { t: [1] } },
   ],
   random: (rng) => ({ t: randLevel(rng, 1, 9, false) }),
   format: (i) => lv(i.t),
@@ -240,24 +241,39 @@ export const heightDiameter: AlgoDef<{ t: Lv }> = {
   run({ t }, rec) {
     const root = fromLevel(t);
     let best = 0;
+    let bestAt = '';
+    let bestPath: string[] = [];
     const tags: Record<string, string> = {};
     const marks: Record<string, Mark> = {};
-    const view = () => [treeP(root, marks, tags, 'Heights are shown under each finished node')];
-    rec.frame({ line: 'base', note: root ? 'Recurse down to the leaves first: a node can report its height only when both children have.' : 'Empty tree: height 0, diameter 0.', panels: view(), vars: { best } });
-    const h = (n: BT | null): number => {
-      if (!n) return 0;
-      const lh = h(n.l), rh = h(n.r);
+    const view = () => [
+      treeP(root, marks, tags, 'The tree (green = longest path so far)'),
+      itemsP('Longest path so far (steps)', [best], 'set'),
+    ];
+    rec.frame({ line: 'base', note: root ? 'Depths are worked out from the bottom up: a node can say how deep it is only after both of its sides have reported.' : 'An empty tree has no nodes and no path.', panels: view(), vars: { best } });
+    const h = (n: BT | null): [number, string[]] => {
+      if (!n) return [0, []];
+      const [lh, lc] = h(n.l);
+      const [rh, rc] = h(n.r);
       marks[n.id] = 'active';
       rec.compare();
-      best = Math.max(best, lh + rh);
-      rec.frame({ line: 'best', note: `At ${n.v}: the left side is ${lh} deep and the right side ${rh}. A path that bends at this node is ${lh + rh} steps long. Longest so far: ${best}.`, panels: view(), vars: { node: n.v, lh, rh, best } });
+      let improved = false;
+      if (lh + rh > best || !bestPath.length) {
+        improved = true;
+        best = lh + rh;
+        bestAt = String(n.v);
+        bestPath = [...[...lc].reverse(), n.id, ...rc];
+        for (const k of Object.keys(marks)) if (marks[k] === 'found') marks[k] = 'done';
+        for (const id of bestPath) marks[id] = 'found';
+      }
+      rec.frame({ line: 'best', note: `Standing at ${n.v}: ${lh} step${lh === 1 ? '' : 's'} of depth on the left and ${rh} on the right. Joining the two makes a path of ${lh + rh} that bends here. ${improved ? 'That is the longest so far.' : `The longest so far is still ${best}.`}`, panels: view(), vars: { node: n.v, left: lh, right: rh, best } });
       tags[n.id] = `h=${1 + Math.max(lh, rh)}`;
-      marks[n.id] = 'done';
-      rec.frame({ line: 'ret', note: `${n.v} tells its parent how deep it is: one more than its deeper side, so ${1 + Math.max(lh, rh)}.`, panels: view(), vars: { node: n.v, height: 1 + Math.max(lh, rh) } });
-      return 1 + Math.max(lh, rh);
+      if (marks[n.id] !== 'found') marks[n.id] = 'done';
+      const chain = lh >= rh ? [...lc, n.id] : [...rc, n.id];
+      rec.frame({ line: 'ret', note: `${n.v} reports its depth upward: one more than its deeper side, which is ${1 + Math.max(lh, rh)}.`, panels: view(), vars: { node: n.v, height: 1 + Math.max(lh, rh) } });
+      return [1 + Math.max(lh, rh), chain];
     };
-    const height = h(root);
-    rec.frame({ line: 'done', note: `Height is ${height} (counted in nodes); diameter is ${best} edges.`, panels: view(), vars: { height, diameter: best } });
+    const [height] = h(root);
+    rec.frame({ line: 'done', note: root ? `Takeaway: the longest path is ${best} steps (${best + 1} nodes) and it bends at ${bestAt}${bestAt === String(root.v) ? ', the root' : ', not at the root'}. The tree is ${height} levels deep. Every node was visited just once.` : 'Nothing to measure: height 0, longest path 0.', panels: view(), vars: { height, diameter: best } });
     return { height, diameter: best };
   },
   reference({ t }) {
@@ -352,6 +368,7 @@ export const lca: AlgoDef<LcaIn> = {
 // ---------- Validate BST ----------
 export const validateBst: AlgoDef<{ t: Lv }> = {
   id: 'tree-validate-bst',
+  layout: 'columns',
   title: 'Validate Binary Search Tree',
   summary: 'Pass a (low, high) window down the tree; every node must lie strictly inside the window, and going left or right narrows it.',
   intuition: 'Checking a node only against its parent is not enough: a node deep in the right subtree must also exceed the ancestors above that parent. The window carries every ancestor constraint along.',
@@ -372,10 +389,9 @@ export const validateBst: AlgoDef<{ t: Lv }> = {
     { key: 'done', text: 'return result;' },
   ],
   presets: [
-    { label: 'Valid BST', input: { t: [5, 3, 8, 1, 4, 7, 9] } },
-    { label: 'Deep violation', input: { t: [5, 3, 8, 1, 6] } },
-    { label: 'Equal value', input: { t: [2, 2, 2] } },
-    { label: 'Single node', input: { t: [1] } },
+    { label: 'What if every node obeys the rule?', input: { t: [5, 3, 8, 1, 4, 7, 9] } },
+    { label: 'What if a node only fools its parent?', input: { t: [5, 3, 8, 1, 6] } },
+    { label: 'What if two values are equal?', input: { t: [2, 2, 2] } },
   ],
   random: (rng) => {
     if (rng() < 0.5) { let r: BT | null = null; for (const v of distinctVals(rng, randInt(rng, 1, 7), 1, 12)) r = bstInsert(r, v); return { t: toLevel(r) }; }
@@ -387,7 +403,7 @@ export const validateBst: AlgoDef<{ t: Lv }> = {
     const root = fromLevel(t);
     const marks: Record<string, Mark> = {};
     const tags: Record<string, string> = {};
-    const view = () => [treeP(root, marks, tags, 'Allowed window (low, high) under each node')];
+    const view = () => [treeP(root, marks, tags, 'The tree (each node shows the range it must fall in)'), itemsP('Reading the tree left to right (a real search tree climbs)', vals(root), 'set')];
     const f = (x: number) => (x === -Infinity ? '-inf' : x === Infinity ? '+inf' : String(x));
     const go = (n: BT | null, lo: number, hi: number): boolean => {
       if (!n) return true;
@@ -396,7 +412,7 @@ export const validateBst: AlgoDef<{ t: Lv }> = {
       rec.compare();
       if (n.v <= lo || n.v >= hi) {
         marks[n.id] = 'swap';
-        rec.frame({ line: 'range', note: `${n.v} must be between ${f(lo)} and ${f(hi)}, but it is not. An ancestor higher up forbids it, so this is not a search tree.`, panels: view(), vars: { node: n.v, low: f(lo), high: f(hi) } });
+        rec.frame({ line: 'range', note: `${n.v} has to sit between ${f(lo)} and ${f(hi)}, but it does not. It may look fine next to its parent, yet something higher up forbids it, so this is not a search tree.`, panels: view(), vars: { node: n.v, low: f(lo), high: f(hi) } });
         return false;
       }
       rec.frame({ line: 'kids', note: `${n.v} fits its allowed range (${f(lo)} to ${f(hi)}). Its left side now has to stay below ${n.v} and its right side above it, on top of every older limit.`, panels: view(), vars: { node: n.v, low: f(lo), high: f(hi) } });
@@ -406,7 +422,7 @@ export const validateBst: AlgoDef<{ t: Lv }> = {
     };
     rec.frame({ line: 'check', note: 'The root may be any value, so the allowed range starts out unlimited.', panels: view(), vars: {} });
     const ok = go(root, -Infinity, Infinity);
-    rec.frame({ line: 'done', note: ok ? 'Every node stayed within its range: a valid search tree.' : 'A node broke its range: not a valid search tree.', panels: view(), vars: { valid: ok } });
+    rec.frame({ line: 'done', note: ok ? 'Takeaway: every node stayed inside the range handed down by all of its ancestors, so this is a valid search tree. One visit per node was enough.' : 'Takeaway: one node broke its range, so this is not a search tree. Checking only the parent would have missed limits set by higher ancestors.', panels: view(), vars: { valid: ok } });
     return ok;
   },
   reference({ t }) { const v = vals(fromLevel(t)); return v.every((x, i) => !i || v[i - 1] < x); },
@@ -417,6 +433,7 @@ interface TrieIn { words: string[]; q: string; prefix: string }
 interface TN { kids: Map<string, TN>; end: boolean; id: string }
 export const trie: AlgoDef<TrieIn> = {
   id: 'tree-trie',
+  layout: 'columns',
   title: 'Trie (Prefix Tree)',
   summary: 'Store words as paths of letters from a shared root: words with a common prefix share nodes, so prefix queries cost one step per letter.',
   intuition: 'A hash set can answer "is this word present" but not "does any word start with this". A trie keeps the letters in the tree structure itself, so a prefix is just a node you can reach.',
@@ -438,10 +455,9 @@ export const trie: AlgoDef<TrieIn> = {
     { key: 'done', text: '// both queries answered' },
   ],
   presets: [
-    { label: 'Shared prefix', input: { words: ['app', 'apple', 'apt'], q: 'app', prefix: 'ap' } },
-    { label: 'Prefix is not a word', input: { words: ['apple'], q: 'app', prefix: 'app' } },
-    { label: 'Missing', input: { words: ['cab', 'cat'], q: 'car', prefix: 'ca' } },
-    { label: 'One letter', input: { words: ['a'], q: 'a', prefix: 'b' } },
+    { label: 'What if words share a beginning?', input: { words: ['app', 'apple', 'apt'], q: 'app', prefix: 'ap' } },
+    { label: 'What if you look up only the start of a word?', input: { words: ['apple'], q: 'app', prefix: 'app' } },
+    { label: 'What if the word is not stored?', input: { words: ['cab', 'cat'], q: 'car', prefix: 'ca' } },
   ],
   random: (rng) => {
     const w = () => Array.from({ length: randInt(rng, 1, 3) }, () => 'abc'[randInt(rng, 0, 2)]).join('');
@@ -450,12 +466,14 @@ export const trie: AlgoDef<TrieIn> = {
   format: (i) => `${i.words.join(' ')} | ${i.q} | ${i.prefix}`,
   run({ words, q, prefix }, rec) {
     const root: TN = { kids: new Map(), end: false, id: '' };
+    const countNodes = (n: TN): number => [...n.kids.values()].reduce((a, k) => a + 1 + countNodes(k), 0);
     const marks: Record<string, Mark> = {};
-    const view = (title = 'Trie (\u2022 marks the end of a word)') => {
+    const stored: string[] = [];
+    const view = (title = 'The trie (\u2022 marks the end of a word)') => {
       const nodes: TreeNode[] = [];
       const go = (n: TN, ch: string) => { const keys = [...n.kids.keys()].sort(); nodes.push({ id: n.id || 'root', label: (n.id ? ch : '*') + (n.end ? '\u2022' : ''), kids: keys.map((k) => n.kids.get(k)!.id), edges: keys }); keys.forEach((k) => go(n.kids.get(k)!, k)); };
       go(root, '');
-      return [{ kind: 'tree' as const, title, root: 'root', nodes, marks: { ...marks } }];
+      return [{ kind: 'tree' as const, title, root: 'root', nodes, marks: { ...marks } }, itemsP('Words stored so far', stored, 'set')];
     };
     rec.frame({ line: 'insert', note: `Insert ${words.length} words one letter at a time, reusing any existing node.`, panels: view(), vars: {} });
     for (const w of words) {
@@ -468,6 +486,7 @@ export const trie: AlgoDef<TrieIn> = {
         rec.frame({ line: 'insert', note: `"${w}": letter ${ch} ${had ? 'already has a node, so follow it (shared prefix)' : 'is new here, so create a node'}.`, panels: view(), vars: { word: w, ch } });
       }
       n.end = true;
+      stored.push(w);
       marks[n.id || 'root'] = 'done';
       rec.frame({ line: 'end', note: `Mark the node for "${w}" as a word end. Without this flag the trie could not tell "${w}" from a longer word that merely starts with it.`, panels: view(), vars: { word: w } });
     }
@@ -490,7 +509,7 @@ export const trie: AlgoDef<TrieIn> = {
     const hasWord = walk(q, true);
     for (const k of Object.keys(marks)) delete marks[k];
     const hasPrefix = walk(prefix, false);
-    rec.frame({ line: 'done', note: `search("${q}") = ${hasWord}; startsWith("${prefix}") = ${hasPrefix}.`, panels: view(), vars: { search: hasWord, startsWith: hasPrefix } });
+    rec.frame({ line: 'done', note: `Takeaway: "${q}" ${hasWord ? 'is' : 'is not'} a stored word, and ${hasPrefix ? 'some word does' : 'no word does'} begin with "${prefix}". The ${words.length} words hold ${words.join('').length} letters but the trie needs only ${countNodes(root)} nodes, because shared beginnings are stored once.`, panels: view(), vars: { search: hasWord, startsWith: hasPrefix } });
     return [hasWord, hasPrefix];
   },
   reference({ words, q, prefix }) { return [words.includes(q), words.some((w) => w.startsWith(prefix))]; },
