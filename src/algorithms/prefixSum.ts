@@ -6,9 +6,9 @@ interface In { a: number[]; q: [number, number][] }
 export const prefixSum: AlgoDef<In> = {
   id: 'arr-prefix-sum',
   title: 'Prefix Sums: Range Sum Queries',
-  summary: 'Precompute running totals once so any range sum is a single subtraction.',
-  intuition: 'pre[i] is the sum of the first i elements. The sum of a[l..r] is everything up to r minus everything before l, so pre[r+1] - pre[l]. You pay O(n) once and every query afterwards is O(1).',
-  invariant: 'pre[0] = 0 and pre[i + 1] = pre[i] + a[i], so pre[i] is the sum of a[0..i-1].',
+  summary: 'Keep a running total once. After that, the sum of any stretch is just one subtraction.',
+  intuition: 'Write down the running total after each number. The sum of any stretch is "total up to its end" minus "total just before its start": the part you do not want cancels out. You pay one pass to build the totals, and every question after that is instant.',
+  invariant: 'Each running total is the sum of everything before that position, and the very first one is 0 (the sum of nothing).',
   traps: [
     'Make pre one longer than a with pre[0] = 0, so a query starting at index 0 needs no special case.',
     'Off by one: sum(l..r) inclusive is pre[r + 1] - pre[l].',
@@ -27,6 +27,7 @@ export const prefixSum: AlgoDef<In> = {
   presets: [
     { label: 'Classic', input: { a: [-2, 0, 3, -5, 2, -1], q: [[0, 2], [2, 5], [0, 5]] } },
     { label: 'Single element queries', input: { a: [4, 1, 7], q: [[0, 0], [2, 2]] } },
+    { label: 'Many queries, one build', input: { a: [3, 1, 4, 1, 5, 9, 2, 6], q: [[0, 3], [2, 5], [4, 7], [1, 6]] } },
     { label: 'Whole array', input: { a: [5, 5, 5, 5], q: [[0, 3]] } },
   ],
   random(rng) {
@@ -39,24 +40,24 @@ export const prefixSum: AlgoDef<In> = {
     const pre = [0];
     const out: number[] = [];
     const view = (ma: Record<number, Mark> = {}, mp: Record<number, Mark> = {}) => [
-      { kind: 'array' as const, title: 'a', items: [...a], marks: ma },
-      { kind: 'array' as const, title: 'pre (pre[i] = sum of first i)', items: [...pre], marks: mp },
-      { kind: 'array' as const, title: 'answers', items: [...out] },
+      { kind: 'array' as const, title: 'The numbers (the queried stretch is highlighted)', items: [...a], marks: ma },
+      { kind: 'array' as const, title: 'Running totals (each one is the sum of everything before it)', items: [...pre], marks: mp },
+      { kind: 'array' as const, title: 'Answers so far', items: [...out] },
     ];
-    rec.frame({ line: 'init', note: 'pre starts with a 0 (the sum of nothing).', panels: view(), vars: {} });
+    rec.frame({ line: 'init', note: 'Start the running totals at 0, which is the sum of nothing. That makes a stretch starting at the very first number work without special cases.', panels: view(), vars: {} });
     for (let i = 0; i < a.length; i++) {
       pre.push(pre[i] + a[i]);
       rec.write();
-      rec.frame({ line: 'build', note: `pre[${i + 1}] = pre[${i}] + a[${i}] = ${pre[i]} + ${a[i]} = ${pre[i + 1]}.`, panels: view({ [i]: 'active' }, { [i + 1]: 'active', [i]: 'compare' }), vars: { i } });
+      rec.frame({ line: 'build', note: `Add ${a[i]} to the total so far (${pre[i]}) to get ${pre[i + 1]}. This is stored so we never have to add these numbers again.`, panels: view({ [i]: 'active' }, { [i + 1]: 'active', [i]: 'compare' }), vars: { i } });
     }
     for (const [l, r] of q) {
       const v = pre[r + 1] - pre[l];
       out.push(v);
       const ma: Record<number, Mark> = {};
       for (let k = l; k <= r; k++) ma[k] = 'found';
-      rec.frame({ line: 'query', note: `sum(a[${l}..${r}]) = pre[${r + 1}] - pre[${l}] = ${pre[r + 1]} - ${pre[l]} = ${v}. No loop over the range needed.`, panels: view(ma, { [r + 1]: 'active', [l]: 'compare' }), vars: { l, r, answer: v } });
+      rec.frame({ line: 'query', note: `The stretch from position ${l} to ${r} is the total at its end (${pre[r + 1]}) minus the total just before it (${pre[l]}), which is ${v}. The earlier numbers cancel out, so nothing in the stretch needed adding.`, panels: view(ma, { [r + 1]: 'active', [l]: 'compare' }), vars: { l, r, answer: v } });
     }
-    rec.frame({ line: 'ret', note: 'All queries answered.', panels: view(), vars: {} });
+    rec.frame({ line: 'ret', note: `All ${q.length} question${q.length === 1 ? '' : 's'} answered with one subtraction each, after a single pass over ${a.length} numbers.`, panels: view(), vars: {} });
     return out;
   },
   reference: ({ a, q }) => q.map(([l, r]) => a.slice(l, r + 1).reduce((x, y) => x + y, 0)),

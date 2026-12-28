@@ -7,9 +7,9 @@ interface In { a: number[]; target: number }
 export const pairSum: AlgoDef<In> = {
   id: 'arr-two-pointers-pair',
   title: 'Two Pointers: Pair Sum in a Sorted Array',
-  summary: 'Pointers at both ends; if the sum is too small move the left one up, if too big move the right one down.',
-  intuition: 'In a sorted array, the sum of the two ends is a handle you can steer: raising l raises the sum, lowering r lowers it. Each step rules out one whole element as part of any valid pair, so you never need to look at all pairs.',
-  invariant: 'If a valid pair exists, both of its indices are inside [l, r].',
+  summary: 'Hold the smallest and the largest number. Too small a total? Take a bigger left number. Too big? Take a smaller right number.',
+  intuition: 'In a sorted list you can steer the total: moving the left pointer right makes it bigger, moving the right pointer left makes it smaller. Each step also proves that one number can never be part of the answer, so we never need to try every pair.',
+  invariant: 'If a valid pair exists, both of its numbers are still inside the highlighted range.',
   traps: [
     'Requires a sorted array. On unsorted input use a hash map or sort first (losing original indices).',
     'Use l < r, not l <= r, so an element is not paired with itself.',
@@ -32,6 +32,7 @@ export const pairSum: AlgoDef<In> = {
   presets: [
     { label: 'Pair exists', input: { a: [2, 7, 11, 15, 19, 24], target: 26 } },
     { label: 'No pair', input: { a: [1, 3, 5, 8, 12], target: 20 } },
+    { label: 'Pair at the two extremes', input: { a: [1, 4, 6, 9, 20], target: 21 } },
     { label: 'Duplicates', input: { a: [1, 2, 2, 2, 5], target: 4 } },
     { label: 'Needs the same value twice', input: { a: [3, 6, 9], target: 6 } },
   ],
@@ -44,29 +45,31 @@ export const pairSum: AlgoDef<In> = {
   run({ a, target }, rec) {
     let l = 0;
     let r = a.length - 1;
+    let steps = 0;
     const view = (marks: Record<number, Mark>) => {
       const m: Record<number, Mark> = {};
       for (let k = 0; k < a.length; k++) if (k < l || k > r) m[k] = 'dim';
       Object.assign(m, marks);
-      return [{ kind: 'array' as const, items: [...a], marks: m, range: l <= r ? ([l, r] as [number, number]) : undefined, pointers: [{ name: 'l', index: l }, { name: 'r', index: Math.max(r, 0) }] }];
+      return [{ kind: 'array' as const, items: [...a], marks: m, range: l <= r ? ([l, r] as [number, number]) : undefined, pointers: [{ name: 'small end', index: l }, { name: 'large end', index: Math.max(r, 0) }] }];
     };
-    rec.frame({ line: 'init', note: `Looking for two elements that add to ${target}. Pointers start at the smallest and largest values.`, panels: view({}), vars: { l, r, target } });
+    rec.frame({ line: 'init', note: `We need two numbers that add up to ${target}. Start with the smallest and the largest, because that gives us a way to steer the total up or down.`, panels: view({}), vars: { l, r, target } });
     while (l < r) {
       const s = a[l] + a[r];
+      steps++;
       rec.compare();
       if (s === target) {
-        rec.frame({ line: 'hit', note: `${a[l]} + ${a[r]} = ${s} equals the target. Found.`, panels: view({ [l]: 'found', [r]: 'found' }), vars: { l, r, sum: s, target } });
+        rec.frame({ line: 'hit', note: `${a[l]} + ${a[r]} = ${s}, exactly the target. Found it, after looking at only ${steps} of the ${(a.length * (a.length - 1)) / 2} possible pairs.`, panels: view({ [l]: 'found', [r]: 'found' }), vars: { l, r, sum: s, target } });
         return true;
       }
       if (s < target) {
-        rec.frame({ line: 'small', note: `${a[l]} + ${a[r]} = ${s} < ${target}. Even the largest partner is too small for a[l], so a[l] is out: l++.`, panels: view({ [l]: 'compare', [r]: 'active' }), vars: { l, r, sum: s, target } });
+        rec.frame({ line: 'small', note: `${a[l]} + ${a[r]} = ${s}, too small. ${a[l]} is paired with the largest number left and still falls short, so it can never work. Discard it and try a bigger left number.`, panels: view({ [l]: 'compare', [r]: 'active' }), vars: { l, r, sum: s, target } });
         l++;
       } else {
-        rec.frame({ line: 'big', note: `${a[l]} + ${a[r]} = ${s} > ${target}. Even the smallest partner is too big for a[r], so a[r] is out: r--.`, panels: view({ [r]: 'compare', [l]: 'active' }), vars: { l, r, sum: s, target } });
+        rec.frame({ line: 'big', note: `${a[l]} + ${a[r]} = ${s}, too big. ${a[r]} is paired with the smallest number left and is still too much, so it can never work. Discard it and try a smaller right number.`, panels: view({ [r]: 'compare', [l]: 'active' }), vars: { l, r, sum: s, target } });
         r--;
       }
     }
-    rec.frame({ line: 'miss', note: 'Pointers crossed without a match: no pair sums to the target.', panels: view({}), vars: { l, r, target } });
+    rec.frame({ line: 'miss', note: `The two ends met and every number has been ruled out, so no pair adds up to ${target}. It took ${steps} steps, not all ${(a.length * (a.length - 1)) / 2} pairs.`, panels: view({}), vars: { l, r, target } });
     return false;
   },
   reference({ a, target }) {
