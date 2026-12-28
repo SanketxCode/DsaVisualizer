@@ -26,10 +26,9 @@ export const matrixChain: AlgoDef<In> = {
     { key: 'done', text: 'return dp[1][n];' },
   ],
   presets: [
-    { label: '10x30, 30x5, 5x60', input: { dims: [10, 30, 5, 60] } },
-    { label: 'Four matrices', input: { dims: [40, 20, 30, 10, 30] } },
-    { label: 'Single matrix', input: { dims: [5, 7] } },
-    { label: 'Two matrices', input: { dims: [2, 3, 4] } },
+    { label: 'What if the bracket order matters a lot? 10x30, 30x5, 5x60', input: { dims: [10, 30, 5, 60] } },
+    { label: 'Four matrices: many ways to bracket', input: { dims: [40, 20, 30, 10, 30] } },
+    { label: 'What if there are only two matrices? (nothing to choose)', input: { dims: [2, 3, 4] } },
   ],
   random: (rng) => ({ dims: Array.from({ length: randInt(rng, 2, 6) }, () => randInt(rng, 1, 9)) }),
   format: (i) => i.dims.join(' '),
@@ -39,7 +38,7 @@ export const matrixChain: AlgoDef<In> = {
     const dp: number[][] = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0));
     const labels = Array.from({ length: n }, (_, k) => `M${k + 1}`);
     const view = (marks: Record<string, Mark>) => [{
-      kind: 'table' as const, title: 'dp[i][j] = fewest multiplications for M_i..M_j',
+      kind: 'table' as const, title: 'Cheapest cost to multiply the chain from the row matrix to the column matrix',
       rowLabels: labels, colLabels: labels, cells: dp.slice(1).map((r, i) => r.slice(1).map((x, j) => (j < i ? '' : x))), marks,
     }];
     const key = (i: number, j: number) => `${i - 1},${j - 1}`;
@@ -63,7 +62,10 @@ export const matrixChain: AlgoDef<In> = {
         rec.frame({ line: 'split', note: `To multiply matrices ${i} to ${j}, the last multiplication joins a left part and a right part. We try every place to cut and keep the cheapest: cutting after ${bk} costs the left part (${dp[i][bk]}) plus the right part (${dp[bk + 1][j]}) plus joining them (${d[i - 1]}x${d[bk]}x${d[j]}), total ${best}.`, panels: view(mk), vars: { i, j, k: bk } });
       }
     }
-    rec.frame({ line: 'done', note: `The cheapest order costs ${dp[1][n]} multiplications. The order of brackets changes the cost a lot, and the table found the best one by reusing every smaller chain.`, panels: view({ [key(1, n)]: 'done' }), vars: { answer: dp[1][n] } });
+    let ltr = 0, cur = d[0];
+    for (let k = 2; k <= n; k++) ltr += cur * d[k - 1] * d[k];
+    const worstNote = n >= 3 ? ` Simply multiplying left to right would cost ${ltr}.` : '';
+    rec.frame({ line: 'done', note: `The cheapest order costs ${dp[1][n]} multiplications.${worstNote} The order of brackets changes the cost a lot, and the table found the best one by reusing every smaller chain.`, panels: view({ [key(1, n)]: 'done' }), vars: { answer: dp[1][n] } });
     return dp[1][n];
   },
   reference({ dims: d }) {

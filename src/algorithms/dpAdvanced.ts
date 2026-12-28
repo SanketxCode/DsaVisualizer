@@ -27,9 +27,9 @@ export const bitmaskTsp: AlgoDef<{ d: number[][] }> = {
     { key: 'close', text: 'answer = min over j of dp[full][j] + d[j][0];' },
   ],
   presets: [
-    { label: '4 cities', input: { d: [[0, 10, 15, 20], [10, 0, 35, 25], [15, 35, 0, 30], [20, 25, 30, 0]] } },
-    { label: '2 cities', input: { d: [[0, 7], [3, 0]] } },
-    { label: '5 cities', input: { d: [[0, 2, 9, 10, 7], [1, 0, 6, 4, 3], [15, 7, 0, 8, 3], [6, 3, 12, 0, 11], [9, 7, 5, 6, 0]] } },
+    { label: 'Small tour: 4 cities', input: { d: [[0, 10, 15, 20], [10, 0, 35, 25], [15, 35, 0, 30], [20, 25, 30, 0]] } },
+    { label: 'What if there are only 2 cities?', input: { d: [[0, 7], [3, 0]] } },
+    { label: 'What if there are 5 cities? Orders explode, states do not', input: { d: [[0, 2, 9, 10, 7], [1, 0, 6, 4, 3], [15, 7, 0, 8, 3], [6, 3, 12, 0, 11], [9, 7, 5, 6, 0]] } },
   ],
   random: (rng) => { const n = randInt(rng, 2, 5); return { d: Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 0 : randInt(rng, 1, 9)))) }; },
   format: (i) => i.d.map((r) => r.join(' ')).join(' / '),
@@ -39,9 +39,9 @@ export const bitmaskTsp: AlgoDef<{ d: number[][] }> = {
     for (let m = 1; m <= full; m += 2) masks.push(m);
     const dp = masks.map(() => new Array<number>(n).fill(INF));
     const rowOf = (m: number) => masks.indexOf(m);
-    const view = (marks: Record<string, Mark> = {}) => [{ kind: 'table' as const, title: 'dp[mask][end city]: cheapest route from city 0 visiting exactly the cities in the mask', rowLabels: masks.map((m) => m.toString(2).padStart(n, '0')), colLabels: Array.from({ length: n }, (_, j) => `end ${j}`), cells: dp.map((r) => r.map(sh)), marks }];
+    const view = (marks: Record<string, Mark> = {}) => [{ kind: 'table' as const, title: 'Cheapest trip from city 0 that visits exactly the cities in each row (1 = visited), ending at the column city', rowLabels: masks.map((m) => m.toString(2).padStart(n, '0')), colLabels: Array.from({ length: n }, (_, j) => `end ${j}`), cells: dp.map((r) => r.map(sh)), marks }];
     dp[0][0] = 0;
-    rec.frame({ line: 'init', note: `Mask bit j means city j is visited (the rightmost bit is city 0). Base: mask 1 (only city 0 visited) ending at 0 costs 0. ${masks.length} masks x ${n} end cities.`, panels: view({ '0,0': 'found' }), vars: { n, states: masks.length * n } });
+    rec.frame({ line: 'init', note: `Each row is a set of visited cities written in binary (a 1 means visited; the rightmost digit is city 0). We start at city 0 having visited only it, which costs 0. There are ${masks.length * n} combinations to fill, not every possible order of visiting.`, panels: view({ '0,0': 'found' }), vars: { n, states: masks.length * n } });
     for (const mask of masks) {
       for (let j = 1; j < n; j++) {
         if (!(mask & (1 << j))) continue;
@@ -56,14 +56,14 @@ export const bitmaskTsp: AlgoDef<{ d: number[][] }> = {
         dp[rowOf(mask)][j] = best; rec.write();
         const marks: Record<string, Mark> = { [`${rowOf(mask)},${j}`]: 'active' };
         if (from >= 0) marks[`${rowOf(prev)},${from}`] = 'compare';
-        rec.frame({ line: 'trans', note: best >= INF ? `Cannot end at ${j} with this set.` : `End at ${j} having visited ${mask.toString(2).padStart(n, '0')}: the previous city was ${from} (state ${prev.toString(2).padStart(n, '0')} ending at ${from}), cost ${dp[rowOf(prev)][from]} + d[${from}][${j}] = ${best}. Order of the earlier cities no longer matters.`, panels: view(marks), vars: { mask, j, value: sh(best) } });
+        rec.frame({ line: 'trans', note: best >= INF ? `This set of cities cannot end at city ${j}.` : `To end at city ${j} after visiting this set, the cheapest last hop comes from city ${from}: the earlier trip cost ${dp[rowOf(prev)][from]}, plus ${d[from][j]} for the hop, makes ${best}. The marked cell is the smaller trip it builds on; the order of the earlier cities no longer matters, only which ones were visited.`, panels: view(marks), vars: { mask, j, value: sh(best) } });
       }
     }
     let ans = INF, last = -1;
     for (let j = 0; j < n; j++) { if (j === 0 && n > 1) continue; const v = dp[rowOf(full)][j] + d[j][0]; rec.compare(); if (v < ans) { ans = v; last = j; } }
     if (n === 1) ans = 0;
     const marks: Record<string, Mark> = last >= 0 ? { [`${rowOf(full)},${last}`]: 'found' } : {};
-    rec.frame({ line: 'close', note: `All cities visited (mask ${full.toString(2)}). Add the cost of returning to city 0 from each end city; the best is ${ans}${last >= 0 ? `, ending at city ${last}` : ''}.`, panels: view(marks), vars: { answer: ans } });
+    rec.frame({ line: 'close', note: `All cities visited (mask ${full.toString(2)}). Add the cost of returning home to city 0 from each possible last city; the best round trip costs ${ans}${last >= 0 ? `, with city ${last} visited last` : ''}. We filled ${masks.length * n} cells, whereas trying every visiting order would mean ${Array.from({ length: Math.max(0, n - 1) }, (_, i) => i + 1).reduce((a, b) => a * b, 1)} full routes, and that gap becomes enormous with more cities.`, panels: view(marks), vars: { answer: ans } });
     return ans;
   },
   reference({ d }) {
@@ -103,10 +103,10 @@ export const digitDp: AlgoDef<{ n: number; s: number }> = {
     { key: 'store', text: 'if (!tight) memo[pos][sum] = total; return total;' },
   ],
   presets: [
-    { label: 'N = 99, S = 9', input: { n: 99, s: 9 } },
-    { label: 'N = 250, S = 7', input: { n: 250, s: 7 } },
-    { label: 'N = 0, S = 0', input: { n: 0, s: 0 } },
-    { label: 'Impossible sum', input: { n: 99, s: 25 } },
+    { label: 'Count numbers up to 99 whose digits add to 9', input: { n: 99, s: 9 } },
+    { label: 'What if the limit is not all nines? Up to 250, digits add to 7', input: { n: 250, s: 7 } },
+    { label: 'Only the number 0 qualifies', input: { n: 0, s: 0 } },
+    { label: 'What if the digit sum is impossible?', input: { n: 99, s: 25 } },
   ],
   random: (rng) => ({ n: randInt(rng, 0, 999), s: randInt(rng, 0, 14) }),
   format: (i) => `N=${i.n}, S=${i.s}`,
@@ -118,8 +118,8 @@ export const digitDp: AlgoDef<{ n: number; s: number }> = {
     const view = (pos: number, sum: number, mk: Record<string, Mark> = {}) => {
       const cells = Array.from({ length: len }, (_, p) => Array.from({ length: s + 1 }, (_, q) => (memo.has(`${p},${q}`) ? memo.get(`${p},${q}`)! : '')));
       return [
-        arrP(digs, { [Math.min(pos, len - 1)]: 'active' }, [], `N = ${n}: digits, position ${pos}`),
-        { kind: 'table' as const, title: 'Memo of free (non-tight) states: rows = position, columns = digit sum so far', rowLabels: digs.map((_, i) => `pos ${i}`), colLabels: Array.from({ length: s + 1 }, (_, i) => i), cells, marks: { ...mk, [`${Math.min(pos, len - 1)},${Math.min(sum, s)}`]: 'active' as Mark } },
+        arrP(digs, { [Math.min(pos, len - 1)]: 'active' }, [], `Digits of ${n} (the highlighted one is being chosen)`),
+        { kind: 'table' as const, title: 'Saved answers: how many ways to finish from this digit position, given the digit sum so far', rowLabels: digs.map((_, i) => `pos ${i}`), colLabels: Array.from({ length: s + 1 }, (_, i) => i), cells, marks: { ...mk, [`${Math.min(pos, len - 1)},${Math.min(sum, s)}`]: 'active' as Mark } },
       ];
     };
     const f = (pos: number, sum: number, tight: boolean): number => {
@@ -128,16 +128,16 @@ export const digitDp: AlgoDef<{ n: number; s: number }> = {
       const k = `${pos},${sum}`;
       if (!tight && memo.has(k)) { hits++; return memo.get(k)!; }
       computed++;
-      rec.frame({ line: tight ? 'loop' : 'enter', note: tight ? `Position ${pos} is tight (prefix equals N so far): digits are capped at ${digs[pos]}.` : `Position ${pos}, sum ${sum}, free: any digit 0 to 9 is allowed. This state is new, so compute it.`, panels: view(pos, sum), vars: { pos, sum, tight } });
+      rec.frame({ line: tight ? 'loop' : 'enter', note: tight ? `So far the number matches the limit exactly, so this digit cannot go above ${digs[pos]} or the number would be too big.` : `The number is already below the limit, so any digit 0 to 9 is allowed here. We have not seen this situation before, so we work it out.`, panels: view(pos, sum), vars: { pos, sum, tight } });
       let total = 0;
       const cap = tight ? digs[pos] : 9;
       for (let d = 0; d <= cap; d++) { rec.compare(); total += f(pos + 1, sum + d, tight && d === cap); }
       if (!tight) { memo.set(k, total); rec.write(); }
-      rec.frame({ line: 'store', note: tight ? `Tight state at position ${pos}: ${total} valid numbers (not memoised, it depends on N).` : `Free state (pos ${pos}, sum ${sum}) = ${total}. Stored: ${hits} lookups have reused earlier results so far.`, panels: view(pos, sum, { [`${pos},${Math.min(sum, s)}`]: 'found' }), vars: { pos, sum, total } });
+      rec.frame({ line: 'store', note: tight ? `Hugging the limit at this digit gives ${total} valid numbers. It is not saved, because it only happens once.` : `This situation gives ${total} valid numbers. We save it, so any other prefix that reaches the same spot with the same digit sum can reuse it (${hits} reuses so far).`, panels: view(pos, sum, { [`${pos},${Math.min(sum, s)}`]: 'found' }), vars: { pos, sum, total } });
       return total;
     };
     const res = f(0, 0, true);
-    rec.frame({ line: 'store', note: `${res} number${res === 1 ? '' : 's'} in [0, ${n}] have digit sum ${s}. Only ${computed} states were computed instead of enumerating ${n + 1} numbers.`, panels: view(0, 0), vars: { answer: res, computed, hits } });
+    rec.frame({ line: 'store', note: `${res} number${res === 1 ? '' : 's'} in [0, ${n}] have digit sum ${s}. Only ${computed} situations were worked out and ${hits} answers were reused, instead of checking all ${n + 1} numbers one by one.`, panels: view(0, 0), vars: { answer: res, computed, hits } });
     return res;
   },
   reference({ n, s }) {

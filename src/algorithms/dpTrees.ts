@@ -25,10 +25,9 @@ export const houseRobber3: AlgoDef<{ t: Lv }> = {
     { key: 'done', text: 'return Math.max(...dfs(root));' },
   ],
   presets: [
-    { label: 'Take root and grandchildren', input: { t: [3, 2, 3, null, 3, null, 1] } },
-    { label: 'Heavy middle', input: { t: [1, 4, null, 2] } },
-    { label: 'Leaves win', input: { t: [3, 4, 5, 1, 3, null, 1] } },
-    { label: 'Single node', input: { t: [9] } },
+    { label: 'What if skipping the middle layer pays off? 3 2 3 . 3 . 1', input: { t: [3, 2, 3, null, 3, null, 1] } },
+    { label: 'What if the heavy node is in the middle? 1 4 . 2', input: { t: [1, 4, null, 2] } },
+    { label: 'What if the leaves are worth most? 3 4 5 1 3 . 1', input: { t: [3, 4, 5, 1, 3, null, 1] } },
   ],
   random: (rng) => ({ t: toLevel(randTree(rng, randInt(rng, 1, 9), () => randInt(rng, 1, 9))) }),
   format: (i) => lvs(i.t),
@@ -36,8 +35,8 @@ export const houseRobber3: AlgoDef<{ t: Lv }> = {
     const root = fromLevel(t)!;
     const marks: Record<string, Mark> = {};
     const tags: Record<string, string> = {};
-    const view = () => [treeP(root, marks, tags, 'Tag = rob / skip for that subtree')];
-    rec.frame({ line: 'kids', note: 'Solve children first (post-order): each node needs the (rob, skip) pair of both subtrees.', panels: view(), vars: { n: t.length } });
+    const view = () => [treeP(root, marks, tags, 'Each house shows two numbers: best loot if it is robbed / best loot if it is skipped (its subtree)')];
+    rec.frame({ line: 'kids', note: 'Each house must know two answers for each of its children: the best loot if the child is robbed, and the best if it is skipped. So we solve the bottom houses first and work upwards.', panels: view(), vars: { n: t.length } });
     const dfs = (n: BT | null): [number, number] => {
       if (!n) return [0, 0];
       marks[n.id] = 'active';
@@ -46,16 +45,16 @@ export const houseRobber3: AlgoDef<{ t: Lv }> = {
       marks[n.id] = 'active';
       rec.compare(2);
       const rob = n.v + ls + rs;
-      rec.frame({ line: 'rob', note: `Rob ${n.v}: its children are adjacent, so they must be skipped: ${n.v} + ${ls} + ${rs} = ${rob}.`, panels: view(), vars: { node: n.v, rob } });
+      rec.frame({ line: 'rob', note: `If we rob this house (${n.v}), the houses directly below it are off limits, so we take its loot plus what the children give when skipped: ${n.v} + ${ls} + ${rs} = ${rob}.`, panels: view(), vars: { node: n.v, rob } });
       const skip = Math.max(lr, ls) + Math.max(rr, rs);
       tags[n.id] = `${rob} / ${skip}`;
       marks[n.id] = 'done';
-      rec.frame({ line: 'skip', note: `Skip ${n.v}: each child is free, so take the better option of each: max(${lr}, ${ls}) + max(${rr}, ${rs}) = ${skip}.`, panels: view(), vars: { node: n.v, rob, skip } });
+      rec.frame({ line: 'skip', note: `If we skip this house, each child is free to choose its better option (robbed or skipped), so we add the larger of each: ${Math.max(lr, ls)} + ${Math.max(rr, rs)} = ${skip}. Both answers now sit on the house for its parent to use.`, panels: view(), vars: { node: n.v, rob, skip } });
       return [rob, skip];
     };
     const [a, b] = dfs(root);
     marks[root.id] = 'found';
-    rec.frame({ line: 'done', note: `At the root the best is max(${a}, ${b}) = ${Math.max(a, b)}.`, panels: view(), vars: { answer: Math.max(a, b) } });
+    rec.frame({ line: 'done', note: `At the top the better choice is ${a > b ? 'robbing' : 'skipping'} the root, for a best total of ${Math.max(a, b)}. Each house was solved once (${t.filter((x) => x !== null).length} houses), instead of testing every allowed set of houses.`, panels: view(), vars: { answer: Math.max(a, b) } });
     return Math.max(a, b);
   },
   reference({ t }) {
