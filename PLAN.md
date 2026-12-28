@@ -38,12 +38,22 @@ Tiers: **P0** must know cold (about 55), **P1** expected at SDE-2 (about 40), **
 
 Each entry ships with: one-paragraph intuition, the **invariant**, step narration, complexity with the reason, 3 to 5 traps/edge-case inputs, interview variations and follow-ups, and canonical LeetCode problems **by number and title only** (no invented links).
 
+## 2b. Sources: what gets built is what is actually asked
+
+The curriculum is driven by real interview data from **LeetCode (Discuss interview experiences, problem set and its tags) and other interview platforms** (interviewexperiences.in, and others a page can be opened for). Reddit is not used (the browser tool refuses it).
+
+- `src/data/asked.ts` holds DSA questions that candidates reported for SDE-2 level roles. Every entry comes from a page that was opened, is paraphrased, and carries company, post URL, date posted and the algorithm ids it exercises. Nothing is added from memory or inferred.
+- Tiers in section 2 are set from this data: an algorithm reported by several companies is P0. Re-tier whenever new reports are added.
+- Each algorithm page shows "Asked at" (company, date, link) from this file, plus canonical LeetCode problems by **number and title only**. A problem number is added only when it is certain; otherwise title only.
+- Mining continues in waves (parallel agents, each reading specific LeetCode topic pages such as `/discuss/topic/sde-2-2/`), then results are merged into `asked.ts`.
+- Same ethos as the System Design Hub reports file (`content/library/interview-reports.js`).
+
 ## 3. Architecture
 
 Stack stays: Vite + React 19 + TypeScript + Tailwind 4, static output, works offline, no router dependency (hash routing in about 30 lines).
 
 ### Engine: generators record a trace
-An algorithm is a TypeScript generator. It yields **frames**; the engine runs it to completion (capped at 4000 frames) and keeps the array of frames. That gives step, step back, scrub, speed, restart and jump-to-end for free, and removes hand-written state machines.
+An algorithm is a plain TypeScript function that calls `rec.frame(...)` to record **frames** (a recorder, not a generator, so recursion and backtracking stay simple); the engine runs it to completion (capped at 4000 frames) and keeps the array of frames. That gives step, step back, scrub, speed, restart and jump-to-end for free, and removes hand-written state machines.
 
 ```ts
 interface Frame {
@@ -72,13 +82,13 @@ defineAlgo({
   complexity: { time, space, why },
   code: { lines: { key: 'source text' } }, // displayed code, real and runnable
   inputs: { presets[{label, value}], random(rng), validate(v) },
-  run: function* (input, rec) { ... },   // yields via rec.frame({...})
+  run: (input, rec) => result,           // calls rec.frame({...}); returns the answer
   reference: (input) => expected,        // independent implementation for tests
 })
 ```
 
 ### Correctness (content quality rule)
-Every algorithm has a **reference implementation** and the test suite (vitest) runs the generator on presets plus 200 seeded random inputs and compares the final result to the reference (sorting is sorted and a permutation; Dijkstra equals Bellman-Ford; DP equals brute force on small n; BFS levels equal an independent BFS). Narration and traps are reviewed by hand. A frame must never mutate earlier frames (tested by freezing).
+Every algorithm has a **reference implementation** and the test suite (vitest) runs the algorithm on presets plus 200 seeded random inputs and compares the final result to the reference (sorting is sorted and a permutation; Dijkstra equals Bellman-Ford; DP equals brute force on small n; BFS levels equal an independent BFS). Narration and traps are reviewed by hand. A frame must never mutate earlier frames (tested by freezing).
 
 ### App shell (calm UI)
 - Home: tracks as a plain list with "continue where you left off" and the pattern finder entry; no stats wall.
@@ -106,7 +116,7 @@ Deploy target is undecided (Cloudflare Pages or Vercel). Do not commit, push or 
 
 ## 5. Rules
 - Never invent facts, complexities or problem numbers; check each against the algorithm's real behaviour.
-- Algorithms are generators; no per-algorithm state machines.
+- Algorithms are recorder functions (`rec.frame`); no per-algorithm state machines.
 - Panels and marks are shared; do not add a one-off renderer unless no panel fits.
 - Frame budget: inputs are small by design (n up to about 16 for arrays, 10 nodes for graphs); show scaling with the ops counter instead of big inputs.
 - Keep the home screen minimal.

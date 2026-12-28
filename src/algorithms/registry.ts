@@ -1,6 +1,9 @@
-import type { Algorithm } from '../types/algorithm';
+import type { AlgoDef } from '../engine/types';
 import { bubbleSort } from './bubbleSort';
+import { binarySearch } from './binarySearch';
+import { bfs } from './bfs';
+import { lcs } from './lcs';
 
-export const algorithmRegistry: Record<string, Algorithm> = {
-    'bubbleSort': bubbleSort,
-};
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const algorithms: AlgoDef<any>[] = [bubbleSort, binarySearch, bfs, lcs];
+export const algoById = (id: string) => algorithms.find((a) => a.id === id);
