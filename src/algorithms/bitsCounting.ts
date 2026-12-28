@@ -1,0 +1,48 @@
+import type { AlgoDef } from '../engine/types';
+import { randInt } from '../engine/record';
+
+interface In { n: number }
+
+export const bitsCounting: AlgoDef<In> = {
+  id: 'bits-counting',
+  title: 'Counting Bits',
+  summary: 'Compute the number of 1 bits for every integer 0..n in linear time by reusing the answer for i >> 1.',
+  intuition: 'Shifting i right drops its lowest bit, giving a smaller number whose popcount is already known. Add 1 back if the dropped bit was set.',
+  invariant: 'ones[k] is the popcount of k for all k <= i, and ones[i] = ones[i >> 1] + (i & 1).',
+  traps: [
+    'Calling popcount per number is O(n log n); the DP is O(n).',
+    'i >> 1 < i for i > 0, so the dependency is always already filled.',
+    'Use i & 1 for the low bit, not i % 2 on negatives (not an issue here, but a habit).',
+    'Equivalent recurrence: ones[i] = ones[i & (i - 1)] + 1, which clears the lowest set bit.',
+  ],
+  variations: ['Brian Kernighan: x &= x - 1 repeats popcount times.', 'Hamming distance via XOR then popcount.', 'Power of two check: x & (x - 1) === 0.'],
+  problems: [{ n: 338, title: 'Counting Bits' }, { n: 191, title: 'Number of 1 Bits' }, { n: 461, title: 'Hamming Distance' }],
+  complexity: { time: 'O(n)', space: 'O(n)', why: 'Each number is one constant-time lookup plus an add.' },
+  code: [
+    { key: 'init', text: 'ones = Array(n + 1).fill(0);' },
+    { key: 'loop', text: 'for i in 1..n:' },
+    { key: 'dp', text: '  ones[i] = ones[i >> 1] + (i & 1);' },
+    { key: 'done', text: 'return ones;' },
+  ],
+  presets: [{ label: 'n = 5', input: { n: 5 } }, { label: 'n = 0', input: { n: 0 } }, { label: 'n = 15', input: { n: 15 } }, { label: 'n = 8', input: { n: 8 } }],
+  random: (rng) => ({ n: randInt(rng, 0, 20) }),
+  format: (i) => `n=${i.n}`,
+  parse: (t) => { const n = Number(t.replace(/\D/g, '')); return t.trim() && n <= 31 ? { n } : null; },
+  run({ n }, rec) {
+    const ones: (number | null)[] = Array(n + 1).fill(null);
+    ones[0] = 0;
+    const view = (marks: Record<number, 'active' | 'compare' | 'done'>) => [
+      { kind: 'array' as const, title: 'binary of k', items: Array.from({ length: n + 1 }, (_, k) => k.toString(2)) },
+      { kind: 'array' as const, title: 'ones[k] = number of 1 bits in k', items: ones.map((x) => (x === null ? '?' : x)), marks },
+    ];
+    rec.frame({ line: 'init', note: 'Zero has no set bits.', panels: view({ 0: 'done' }), vars: { n } });
+    for (let i = 1; i <= n; i++) {
+      ones[i] = (ones[i >> 1] as number) + (i & 1);
+      rec.write();
+      rec.frame({ line: 'dp', note: `${i} = ${i.toString(2)}: drop the last bit to get ${i >> 1} (${(ones[i >> 1])} ones), then add the dropped bit ${i & 1}. ones[${i}] = ${ones[i]}.`, panels: view({ [i]: 'active', [i >> 1]: 'compare' }), vars: { i } });
+    }
+    rec.frame({ line: 'done', note: 'All popcounts computed in one pass.', panels: view({}), vars: { n } });
+    return ones;
+  },
+  reference({ n }) { return Array.from({ length: n + 1 }, (_, k) => k.toString(2).replace(/0/g, '').length); },
+};

@@ -12,7 +12,7 @@ export const wordBreak: AlgoDef<In> = {
   traps: [
     'dp[0] = true (the empty prefix) is the seed; without it nothing ever becomes true.',
     'dp[i] is about the prefix s[0..i), so the word being tested is s.slice(j, i), not s[i].',
-    'Greedy longest or shortest word first fails: s = "aaaaab" style inputs, or "cars" with {car, ca, rs}.',
+    'Greedy longest-word-first fails: "cars" with {car, ca, rs} takes car then is stuck on s, yet ca + rs works.',
     'Use a hash set for the dictionary and break out of the inner loop once dp[i] is true.',
   ],
   variations: ['Return all sentences (Word Break II) with memoised backtracking.', 'Trie to prune the inner loop by max word length.', 'Minimum number of words.'],
@@ -26,7 +26,7 @@ export const wordBreak: AlgoDef<In> = {
   ],
   presets: [
     { label: 'leetcode', input: { s: 'leetcode', dict: ['leet', 'code'] } },
-    { label: 'cars (no)', input: { s: 'cars', dict: ['car', 'ca', 'rs'] } },
+    { label: 'cars: longest-first fails, still yes', input: { s: 'cars', dict: ['car', 'ca', 'rs'] } },
     { label: 'applepenapple', input: { s: 'applepenapple', dict: ['apple', 'pen'] } },
     { label: 'Single letter', input: { s: 'a', dict: ['a'] } },
   ],
