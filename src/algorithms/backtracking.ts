@@ -7,6 +7,7 @@ const show = (p: (number | string)[]) => `[${p.join(',')}]`;
 // ---------- Subsets ----------
 export const subsets: AlgoDef<{ a: number[] }> = {
   id: 'bt-subsets',
+  layout: 'columns',
   title: 'Subsets (Choose, Explore, Undo)',
   summary: 'Build every subset by adding one element at a time and recursing on the elements to its right; every node of the recursion tree is itself a subset.',
   intuition: 'A subset is a path in a tree: at each step you may add any element that comes later in the array. Recording the path at every node, not only at the leaves, gives all 2^n subsets with no duplicates, because order is fixed by the start index.',
@@ -29,34 +30,34 @@ export const subsets: AlgoDef<{ a: number[] }> = {
   ],
   presets: [
     { label: '1, 2, 3', input: { a: [1, 2, 3] } },
-    { label: 'Single', input: { a: [5] } },
+    { label: 'What if the input has duplicates? 1, 2, 2', input: { a: [1, 2, 2] } },
     { label: 'Four elements', input: { a: [1, 2, 3, 4] } },
   ],
   random: (rng) => ({ a: distinctVals(rng, randInt(rng, 1, 4), 1, 9) }),
   format: (i) => i.a.join(' '),
-  parse: (t) => { const a = parseNums(t, 1, 4, 0, 99); return a && new Set(a).size === a.length ? { a } : null; },
+  parse: (t) => { const a = parseNums(t, 1, 4, 0, 99); return a ? { a } : null; },
   run({ a }, rec) {
     const t = new CallTree();
     const path: number[] = [];
     const out: string[] = [];
-    const view = () => [t.panel('Each node is a subset'), itemsP('Current path', path, 'stack'), itemsP('Recorded subsets', out.map((s) => s || 'empty'))];
+    const view = () => [t.panel('Every box is one subset we can make'), itemsP('Choices made so far', path, 'stack'), itemsP('Recorded subsets', out.map((s) => s || 'empty'))];
     const dfs = (start: number, parent: number | null) => {
       const id = t.add(parent, path.length ? show(path) : '[]');
       t.focus(id);
       out.push(path.join(','));
-      rec.frame({ line: 'record', note: `Every path is a valid subset, so record ${show(path)} right now (${out.length} recorded).`, panels: view(), vars: { start, size: out.length } });
+      rec.frame({ line: 'record', note: `Whatever we have picked so far is already a valid subset, so we save ${show(path)} straight away (${out.length} saved).`, panels: view(), vars: { start, size: out.length } });
       for (let i = start; i < a.length; i++) {
         path.push(a[i]);
-        rec.frame({ line: 'choose', note: `Choose ${a[i]}: the path becomes ${show(path)}. Only elements to the right of index ${i} may follow.`, panels: view(), vars: { start, i } });
+        rec.frame({ line: 'choose', note: `Choose: add ${a[i]} to our picks. Going deeper, we may only add numbers that come after it, which is how we avoid making the same subset in two orders.`, panels: view(), vars: { start, i } });
         dfs(i + 1, id);
         path.pop();
         t.focus(id);
-        rec.frame({ line: 'undo', note: `Undo ${a[i]}: pop it so the next sibling starts from ${show(path)}.`, panels: view(), vars: { start, i } });
+        rec.frame({ line: 'undo', note: `Undo: take ${a[i]} back out, so the next branch starts again from ${show(path)}. This step is the 'backtrack'.`, panels: view(), vars: { start, i } });
       }
       t.mark(id, 'done');
     };
     dfs(0, null);
-    rec.frame({ line: 'done', note: `All ${out.length} = 2^${a.length} subsets recorded.`, panels: view(), vars: { count: out.length } });
+    rec.frame({ line: 'done', note: `Done: ${out.length} subsets, which is 2 to the power ${a.length} (each number is either in or out). ${new Set(out).size < out.length ? `Only ${new Set(out).size} are different, because the repeated number creates copies; sorting and skipping repeats fixes that.` : 'Every one is different.'}`, panels: view(), vars: { count: out.length } });
     return [...out].sort();
   },
   reference({ a }) {
@@ -69,6 +70,7 @@ export const subsets: AlgoDef<{ a: number[] }> = {
 // ---------- Permutations ----------
 export const permutations: AlgoDef<{ a: number[] }> = {
   id: 'bt-permutations',
+  layout: 'columns',
   title: 'Permutations',
   summary: 'Fill positions left to right; at each position try every element not yet used, recurse, then free it again.',
   intuition: 'A permutation is a sequence of n choices where each choice must come from what is left. The recursion tree has n choices at the root, n - 1 at the next level and so on, giving n! leaves.',
@@ -102,29 +104,29 @@ export const permutations: AlgoDef<{ a: number[] }> = {
     const path: number[] = [];
     const used = a.map(() => false);
     const out: string[] = [];
-    const view = () => [t.panel('Each node is a partial permutation'), arrP(a, Object.fromEntries(a.map((_, i) => [i, used[i] ? 'dim' : 'active'])) as Record<number, Mark>, [], 'Input (dimmed = used)'), itemsP('Recorded', out)];
+    const view = () => [t.panel('Every box is a partly built order'), arrP(a, Object.fromEntries(a.map((_, i) => [i, used[i] ? 'dim' : 'active'])) as Record<number, Mark>, [], 'Items still free (dimmed = already placed)'), itemsP('Recorded', out)];
     const dfs = (parent: number | null) => {
       const id = t.add(parent, path.length ? show(path) : '[]');
       t.focus(id);
       if (path.length === a.length) {
         out.push(path.join(','));
         t.mark(id, 'found');
-        rec.frame({ line: 'record', note: `The path uses all ${a.length} elements, so ${show(path)} is a complete permutation.`, panels: view(), vars: { count: out.length } });
+        rec.frame({ line: 'record', note: `Every item is placed, so ${show(path)} is one complete ordering. We save it and go back to try a different choice.`, panels: view(), vars: { count: out.length } });
         return;
       }
       for (let i = 0; i < a.length; i++) {
         if (used[i]) continue;
         used[i] = true; path.push(a[i]);
-        rec.frame({ line: 'choose', note: `Place ${a[i]} next (it was unused). Path: ${show(path)}.`, panels: view(), vars: { depth: path.length, i } });
+        rec.frame({ line: 'choose', note: `Choose: put ${a[i]} in the next spot. It was still free, and each item may be used only once, so the choices shrink at every level.`, panels: view(), vars: { depth: path.length, i } });
         dfs(id);
         path.pop(); used[i] = false;
         t.focus(id);
-        rec.frame({ line: 'undo', note: `Undo ${a[i]}: mark it unused again so the next branch can pick it.`, panels: view(), vars: { depth: path.length, i } });
+        rec.frame({ line: 'undo', note: `Undo: free ${a[i]} again so a different branch can use it in this spot.`, panels: view(), vars: { depth: path.length, i } });
       }
       t.mark(id, 'done');
     };
     dfs(null);
-    rec.frame({ line: 'done', note: `${out.length} permutations found (${a.length}! = ${out.length}).`, panels: view(), vars: { count: out.length } });
+    rec.frame({ line: 'done', note: `Done: ${out.length} orderings. That is ${a.length}! because there were ${a.length} choices for the first spot, then ${Math.max(a.length - 1, 0)}, and so on down to 1.`, panels: view(), vars: { count: out.length } });
     return [...out].sort();
   },
   reference({ a }) {
@@ -138,6 +140,7 @@ export const permutations: AlgoDef<{ a: number[] }> = {
 interface CsIn { c: number[]; target: number }
 export const combinationSum: AlgoDef<CsIn> = {
   id: 'bt-combination-sum',
+  layout: 'columns',
   title: 'Combination Sum',
   summary: 'Pick candidates (reusing is allowed) until they add to the target, recursing from the same index and pruning as soon as the sum overshoots.',
   intuition: 'Each step chooses which candidate to add next, but only from the current index onward, so combinations are not repeated in a different order. Sorting lets you stop the loop at the first candidate that is too big.',
@@ -162,7 +165,7 @@ export const combinationSum: AlgoDef<CsIn> = {
   presets: [
     { label: '2, 3, 6, 7 to 7', input: { c: [2, 3, 6, 7], target: 7 } },
     { label: '2, 3, 5 to 8', input: { c: [2, 3, 5], target: 8 } },
-    { label: 'No way', input: { c: [4, 6], target: 5 } },
+    { label: 'What if no combination works?', input: { c: [4, 6], target: 5 } },
   ],
   random: (rng) => ({ c: distinctVals(rng, randInt(rng, 2, 4), 2, 7), target: randInt(rng, 4, 10) }),
   format: (i) => `${i.c.join(' ')} | ${i.target}`,
@@ -171,33 +174,36 @@ export const combinationSum: AlgoDef<CsIn> = {
     const t = new CallTree();
     const path: number[] = [];
     const out: string[] = [];
-    const view = () => [t.panel(`Target ${target}`), arrP(c, {}, [], 'Sorted candidates'), itemsP('Found', out)];
+    let pruned = 0;
+    const view = () => [t.panel(`Each box shows what we picked and how much is left of ${target}`), itemsP('Picks so far', path, 'stack'), arrP(c, {}, [], 'Numbers we may use (sorted, reusable)'), itemsP('Found', out)];
     const dfs = (start: number, remaining: number, parent: number | null) => {
       const id = t.add(parent, `${show(path)} left ${remaining}`);
       t.focus(id);
       if (remaining === 0) {
         out.push(path.join(','));
         t.mark(id, 'found');
-        rec.frame({ line: 'hit', note: `Remaining is 0: ${show(path)} adds up to ${target}. Record it.`, panels: view(), vars: { remaining } });
+        rec.frame({ line: 'hit', note: `Nothing left to add: ${show(path)} adds up to exactly ${target}. Save it as an answer.`, panels: view(), vars: { remaining } });
         return;
       }
       for (let i = start; i < c.length; i++) {
         rec.compare();
         if (c[i] > remaining) {
-          rec.frame({ line: 'prune', note: `${c[i]} is more than the ${remaining} left, and the list is sorted, so every later candidate is too big too. Stop this loop.`, panels: view(), vars: { remaining, i } });
+          pruned++;
+          t.mark(t.add(id, `${c[i]} too big`), 'dim');
+          rec.frame({ line: 'prune', note: `Pruned: ${c[i]} is bigger than the ${remaining} we still need, and every number after it is even bigger, so this whole branch is cut off without looking further.`, panels: view(), vars: { remaining, i } });
           break;
         }
         path.push(c[i]);
-        rec.frame({ line: 'choose', note: `Add ${c[i]}. ${remaining - c[i]} left. We recurse from index ${i} again because a number can be reused.`, panels: view(), vars: { remaining: remaining - c[i], i } });
+        rec.frame({ line: 'choose', note: `Choose: add ${c[i]}, leaving ${remaining - c[i]} to make. We may pick the same number again, but never go back to a smaller one, so the same combination is not found in two orders.`, panels: view(), vars: { remaining: remaining - c[i], i } });
         dfs(i, remaining - c[i], id);
         path.pop();
         t.focus(id);
-        rec.frame({ line: 'undo', note: `Undo ${c[i]} and try the next candidate.`, panels: view(), vars: { remaining, i } });
+        rec.frame({ line: 'undo', note: `Undo: remove ${c[i]} and try the next number instead.`, panels: view(), vars: { remaining, i } });
       }
       if (t.marks[id] !== 'found') t.mark(id, remaining === 0 ? 'found' : 'done');
     };
     dfs(0, target, null);
-    rec.frame({ line: 'done', note: out.length ? `${out.length} combination${out.length === 1 ? '' : 's'} reach ${target}.` : `No combination reaches ${target}.`, panels: view(), vars: { count: out.length } });
+    rec.frame({ line: 'done', note: out.length ? `Done: ${out.length} combination${out.length === 1 ? '' : 's'} reach ${target}. ${pruned} branch${pruned === 1 ? ' was' : 'es were'} cut off early because the numbers had grown too big.` : `Done: no combination of these numbers reaches ${target}; ${pruned} branches were cut off early.`, panels: view(), vars: { count: out.length } });
     return [...out].sort();
   },
   reference({ c, target }) {
@@ -211,6 +217,7 @@ export const combinationSum: AlgoDef<CsIn> = {
 // ---------- N-Queens ----------
 export const nQueens: AlgoDef<{ n: number }> = {
   id: 'bt-n-queens',
+  layout: 'columns',
   title: 'N-Queens',
   summary: 'Place one queen per row, trying each column, and backtrack the moment a queen is attacked by an earlier one.',
   intuition: 'Putting exactly one queen in each row already removes row clashes. A column and two diagonals are the only other ways to clash, and each can be tracked in a set. Failing early prunes huge parts of the search.',
@@ -235,7 +242,7 @@ export const nQueens: AlgoDef<{ n: number }> = {
   presets: [
     { label: '4 queens', input: { n: 4 } },
     { label: '5 queens', input: { n: 5 } },
-    { label: '3 queens (no solution)', input: { n: 3 } },
+    { label: 'What if there is no solution? 3 queens', input: { n: 3 } },
     { label: '1 queen', input: { n: 1 } },
   ],
   random: (rng) => ({ n: randInt(rng, 1, 5) }),
@@ -243,37 +250,47 @@ export const nQueens: AlgoDef<{ n: number }> = {
   parse: (t) => { const n = Number(t); return Number.isInteger(n) && n >= 1 && n <= 5 ? { n } : null; },
   run({ n }, rec) {
     const q: number[] = [];
+    const t = new CallTree();
+    const ids: number[] = [];
     let count = 0;
+    let pruned = 0;
     const view = (marks: Record<string, Mark> = {}) => {
       const cells = Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => (q[r] === c ? 'Q' : '')));
       const m: Record<string, Mark> = { ...marks };
       q.forEach((c, r) => { if (!m[`${r},${c}`]) m[`${r},${c}`] = 'found'; });
-      return [{ kind: 'grid' as const, title: `${n}x${n} board, solutions so far: ${count}`, cells, marks: m }];
+      return [t.panel('Search tree: each box is a queen placement, grey = attacked square we skipped'), { kind: 'grid' as const, title: `${n}x${n} board, solutions so far: ${count}`, cells, marks: m }];
     };
     const attacker = (row: number, col: number) => q.findIndex((c, r) => c === col || Math.abs(c - col) === row - r);
     const dfs = (row: number) => {
       if (row === n) {
         count++;
-        rec.frame({ line: 'solution', note: `All ${n} rows have a queen and none attack each other. Solution number ${count}.`, panels: view(), vars: { count } });
+        t.mark(ids[row - 1], 'found');
+        rec.frame({ line: 'solution', note: `Every row has a queen and none can attack another. That is solution number ${count}.`, panels: view(), vars: { count } });
         return;
       }
       for (let col = 0; col < n; col++) {
         rec.compare();
         const a = attacker(row, col);
         if (a >= 0) {
-          rec.frame({ line: 'conflict', note: `Row ${row}, column ${col} is attacked by the queen in row ${a} (same column or diagonal). Skip it.`, panels: view({ [`${row},${col}`]: 'swap', [`${a},${q[a]}`]: 'compare' }), vars: { row, col } });
+          pruned++;
+          t.mark(t.add(row ? ids[row - 1] : null, `r${row}c${col} attacked`), 'dim');
+          rec.frame({ line: 'conflict', note: `Row ${row}, column ${col}: the queen in row ${a} already attacks this square (same column or diagonal). Placing here can never lead to a solution, so we skip it and do not explore anything below.`, panels: view({ [`${row},${col}`]: 'swap', [`${a},${q[a]}`]: 'compare' }), vars: { row, col } });
           continue;
         }
         q[row] = col;
-        rec.frame({ line: 'place', note: `Row ${row}, column ${col} is safe. Place a queen and move to row ${row + 1}.`, panels: view({ [`${row},${col}`]: 'active' }), vars: { row, col } });
+        ids[row] = t.add(row ? ids[row - 1] : null, `r${row}c${col}`);
+        t.focus(ids[row]);
+        rec.frame({ line: 'place', note: `Choose: this square is safe, so put a queen at row ${row}, column ${col} and move on to row ${row + 1}.`, panels: view({ [`${row},${col}`]: 'active' }), vars: { row, col } });
         dfs(row + 1);
         q.length = row;
-        rec.frame({ line: 'undo', note: `Back in row ${row}: remove the queen from column ${col} and try the next column.`, panels: view({ [`${row},${col}`]: 'dim' }), vars: { row, col } });
+        t.mark(ids[row], t.marks[ids[row]] === 'found' ? 'found' : 'done');
+        if (row) t.focus(ids[row - 1]);
+        rec.frame({ line: 'undo', note: `Undo: that choice is finished, so lift the queen from column ${col} and try the next column in row ${row}.`, panels: view({ [`${row},${col}`]: 'dim' }), vars: { row, col } });
       }
     };
-    rec.frame({ line: 'try', note: 'One queen per row. For each row, try the columns left to right and skip any that are attacked.', panels: view(), vars: { n } });
+    rec.frame({ line: 'try', note: 'We place one queen per row. In each row we try the columns left to right, skip squares that are attacked, and back up when a row has no safe square left.', panels: view(), vars: { n } });
     dfs(0);
-    rec.frame({ line: 'done', note: `Finished: ${count} solution${count === 1 ? '' : 's'} for ${n} queens.`, panels: view(), vars: { count } });
+    rec.frame({ line: 'done', note: `Done: ${count} solution${count === 1 ? '' : 's'} for ${n} queens. Skipping attacked squares cut off ${pruned} dead ends early; blindly trying every placement would mean ${n ** n} boards.`, panels: view(), vars: { count } });
     return count;
   },
   reference({ n }) {
