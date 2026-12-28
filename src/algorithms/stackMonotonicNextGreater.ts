@@ -6,9 +6,10 @@ interface In { arr: number[] }
 
 export const stackNextGreater: AlgoDef<In> = {
   id: 'stack-monotonic-next-greater',
+  layout: 'columns',
   title: 'Monotonic Stack: Next Greater Element',
   summary: 'Keep a stack of indices whose next greater value is still unknown; a bigger value resolves them all at once.',
-  intuition: 'An element waits on the stack until something larger shows up to its right. Because waiting elements are never smaller than those above them, the stack stays decreasing and each arrival pops exactly the ones it beats.',
+  intuition: 'Every number waits in a pile until a bigger number shows up on its right. A new number answers every waiting number it beats at once, and those leave the pile. Each number joins the pile once and leaves once, so the whole scan is quick.',
   invariant: 'The stack holds indices of unresolved elements; their values are non-increasing from bottom to top.',
   traps: [
     'Store indices, not values, so you can write the answer into the right slot (and measure distances).',
@@ -31,6 +32,7 @@ export const stackNextGreater: AlgoDef<In> = {
     { label: 'Mixed', input: { arr: [2, 1, 5, 3, 4, 7, 2] } },
     { label: 'Decreasing (none found)', input: { arr: [9, 7, 5, 3, 1] } },
     { label: 'Duplicates', input: { arr: [4, 4, 2, 4, 6] } },
+    { label: 'Increasing (each answered at once)', input: { arr: [1, 2, 3, 4, 5] } },
     { label: 'Single', input: { arr: [5] } },
   ],
   random: (rng) => ({ arr: Array.from({ length: randInt(rng, 1, 12) }, () => randInt(rng, 1, 9)) }),
@@ -45,24 +47,24 @@ export const stackNextGreater: AlgoDef<In> = {
       for (const s of stack) m[s] = 'compare';
       Object.assign(m, marks);
       return [
-        { kind: 'array' as const, title: 'Input', items: [...a], marks: m, pointers: i < a.length ? [{ name: 'i', index: i }] : [] },
-        { kind: 'items' as const, title: 'Stack of indices (top on the right)', variant: 'stack' as const, items: stack.map((s) => `${s} (${a[s]})`) },
-        { kind: 'array' as const, title: 'Next greater (-1 = none yet)', items: [...res], marks: Object.fromEntries(res.map((v, k) => [k, v === -1 ? 'dim' : 'found'])) as Record<number, Mark> },
+        { kind: 'array' as const, title: 'Numbers (scanning left to right)', items: [...a], marks: m, pointers: i < a.length ? [{ name: 'i', index: i }] : [] },
+        { kind: 'items' as const, title: 'Waiting for a bigger number (top is the newest)', variant: 'stack' as const, items: stack.map((s) => `${s} (${a[s]})`) },
+        { kind: 'array' as const, title: 'Answer: next bigger number to the right (-1 = none yet)', items: [...res], marks: Object.fromEntries(res.map((v, k) => [k, v === -1 ? 'dim' : 'found'])) as Record<number, Mark> },
       ];
     };
-    rec.frame({ line: 'init', note: 'Every answer starts at -1 (no greater element found). The stack is empty.', panels: view(0), vars: {} });
+    rec.frame({ line: 'init', note: 'Nobody has found a bigger number yet, so every answer starts as -1. We scan left to right and keep the unanswered ones waiting.', panels: view(0), vars: {} });
     for (let i = 0; i < a.length; i++) {
       while (stack.length) {
         rec.compare();
         const t = stack[stack.length - 1];
         if (a[t] >= a[i]) break;
         stack.pop(); res[t] = a[i]; rec.write();
-        rec.frame({ line: 'pop', note: `${a[i]} is greater than ${a[t]} (index ${t}), so ${a[i]} is the next greater element of index ${t}. Pop it and record the answer.`, panels: view(i, { [t]: 'swap', [i]: 'active' }), vars: { i, top: t } });
+        rec.frame({ line: 'pop', note: `${a[i]} is bigger than the waiting ${a[t]}, so ${a[i]} is the first bigger number to its right. ${a[t]}'s wait is over and it leaves the pile.`, panels: view(i, { [t]: 'swap', [i]: 'active' }), vars: { i, top: t } });
       }
       stack.push(i);
-      rec.frame({ line: 'push', note: stack.length === 1 ? `Stack is empty, so index ${i} (${a[i]}) starts waiting.` : `The top is not smaller than ${a[i]}, so nothing more resolves. Push index ${i}; the stack stays non-increasing.`, panels: view(i, { [i]: 'active' }), vars: { i, size: stack.length } });
+      rec.frame({ line: 'push', note: stack.length === 1 ? `Nobody is waiting, so ${a[i]} joins the pile to wait for something bigger.` : `${a[i]} cannot answer anyone else, so it joins the pile too. The pile always goes from big (bottom) to small (top), which is why only the top ever needs checking.`, panels: view(i, { [i]: 'active' }), vars: { i, size: stack.length } });
     }
-    rec.frame({ line: 'done', note: `Indices left on the stack (${stack.length}) never saw a greater value, so they stay -1.`, panels: view(a.length), vars: {} });
+    rec.frame({ line: 'done', note: `Scan finished. ${a.length - stack.length} of ${a.length} numbers found a bigger one; the ${stack.length} still waiting never did, so they stay -1.`, panels: view(a.length), vars: {} });
     return res;
   },
   reference: ({ arr }) => arr.map((x, i) => { for (let j = i + 1; j < arr.length; j++) if (arr[j] > x) return arr[j]; return -1; }),
