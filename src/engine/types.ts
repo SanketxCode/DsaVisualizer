@@ -9,7 +9,14 @@ export type Panel =
   | { kind: 'items'; title: string; variant: 'stack' | 'queue' | 'set'; items: Cell[]; marks?: Record<number, Mark> }
   | { kind: 'graph'; title?: string; nodes: GraphNode[]; edges: GraphEdge[]; nodeMarks?: Record<string, Mark>; edgeMarks?: Record<string, Mark>; labels?: Record<string, string> }
   | { kind: 'table'; title?: string; rowLabels: Cell[]; colLabels: Cell[]; cells: Cell[][]; marks?: Record<string, Mark> }
-  | { kind: 'callTree'; title?: string; nodes: CallNode[]; marks?: Record<number, Mark> };
+  | { kind: 'callTree'; title?: string; nodes: CallNode[]; marks?: Record<number, Mark> }
+  | { kind: 'list'; title?: string; items: Cell[]; marks?: Record<number, Mark>; pointers?: Pointer[]; cycleTo?: number }
+  | { kind: 'tree'; title?: string; root: string | null; nodes: TreeNode[]; marks?: Record<string, Mark>; tags?: Record<string, string> }
+  | { kind: 'grid'; title?: string; cells: Cell[][]; marks?: Record<string, Mark> }
+  | { kind: 'intervals'; title?: string; items: IntervalItem[]; marks?: Record<number, Mark>; range: [number, number]; at?: number };
+
+export interface TreeNode { id: string; label: Cell; kids: (string | null)[]; edges?: string[] }
+export interface IntervalItem { start: number; end: number; label?: string }
 
 export interface GraphNode { id: string; x: number; y: number }
 export interface GraphEdge { from: string; to: string; w?: number; directed?: boolean }

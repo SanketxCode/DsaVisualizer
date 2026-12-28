@@ -121,6 +121,138 @@ function TablePanel({ p }: { p: Extract<Panel, { kind: 'table' }> }) {
   );
 }
 
+
+interface LNode { id: string; label: string; kids: (string | null)[]; edges?: string[]; mark?: Mark; tag?: string }
+
+function layout(root: string | null, nodes: LNode[]) {
+  const by = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const pos: Record<string, { x: number; d: number }> = {};
+  let next = 0;
+  let maxD = 0;
+  const go = (id: string, d: number): number => {
+    maxD = Math.max(maxD, d);
+    const kids = by[id].kids;
+    const xs: number[] = [];
+    kids.forEach((k) => { if (k && by[k]) xs.push(go(k, d + 1)); else if (kids.length > 1) next += 0.6; });
+    const x = xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : next++;
+    pos[id] = { x, d };
+    return x;
+  };
+  if (root && by[root]) go(root, 0);
+  return { pos, by, width: Math.max(1, next), depth: maxD + 1 };
+}
+
+function TreeSvg({ root, nodes, label }: { root: string | null; nodes: LNode[]; label: string }) {
+  const { pos, by, width, depth } = layout(root, nodes);
+  const W = 15, H = 17;
+  const vw = Math.max(40, width * W + 6);
+  const vh = depth * H + 6;
+  const px = (id: string) => 3 + pos[id].x * W + W / 2 - 3;
+  const py = (id: string) => 8 + pos[id].d * H;
+  if (!root || !pos[root]) return <div className="text-xs text-slate-500">empty</div>;
+  return (
+    <svg viewBox={`0 0 ${vw} ${vh}`} style={{ width: Math.min(vw * 4.5, 760) }} className="max-w-full" role="img" aria-label={label}>
+      {nodes.filter((n) => pos[n.id]).flatMap((n) => n.kids.map((k, i) => (k && pos[k]) ? (
+        <g key={`${n.id}>${k}`}>
+          <line x1={px(n.id)} y1={py(n.id)} x2={px(k)} y2={py(k)} stroke="#475569" strokeWidth={0.8} />
+          {n.edges?.[i] && <text x={(px(n.id) + px(k)) / 2 + 1} y={(py(n.id) + py(k)) / 2} fontSize="3.4" fill="#94a3b8">{n.edges[i]}</text>}
+        </g>) : null))}
+      {nodes.filter((n) => pos[n.id]).map((n) => {
+        const m = by[n.id].mark;
+        const w = Math.max(9, n.label.length * 2.6 + 4);
+        return (
+          <g key={n.id}>
+            <rect x={px(n.id) - w / 2} y={py(n.id) - 4} width={w} height={8} rx={2.5} fill={m ? markFill[m] : '#1e293b'} fillOpacity={m ? 0.35 : 1} stroke={m ? markFill[m] : '#64748b'} strokeWidth={m === 'found' || m === 'active' ? 1.5 : 0.8} strokeDasharray={m === 'compare' ? '1.6 1' : undefined}>
+              <title>{`${n.label}${m ? ', ' + markLabel[m] : ''}`}</title>
+            </rect>
+            <text x={px(n.id)} y={py(n.id) + 1.5} fontSize="4" fontWeight="600" fill="#f1f5f9" textAnchor="middle">{n.label}</text>
+            {n.tag && <text x={px(n.id)} y={py(n.id) + 8.5} fontSize="3.4" fontWeight="600" fill="#67e8f9" textAnchor="middle">{n.tag}</text>}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function CallTreePanel({ p }: { p: Extract<Panel, { kind: 'callTree' }> }) {
+  const kids: Record<number, string[]> = {};
+  p.nodes.forEach((n) => { if (n.parent !== null) (kids[n.parent] ??= []).push(String(n.id)); });
+  const nodes: LNode[] = p.nodes.map((n) => ({ id: String(n.id), label: n.label, kids: kids[n.id] ?? [], mark: p.marks?.[n.id] }));
+  const root = p.nodes.find((n) => n.parent === null);
+  return <div className="overflow-x-auto"><Title text={p.title} /><TreeSvg root={root ? String(root.id) : null} nodes={nodes} label={p.title ?? 'recursion tree'} /></div>;
+}
+
+function TreePanel({ p }: { p: Extract<Panel, { kind: 'tree' }> }) {
+  const nodes: LNode[] = p.nodes.map((n) => ({ id: n.id, label: show(n.label), kids: n.kids, edges: n.edges, mark: p.marks?.[n.id], tag: p.tags?.[n.id] }));
+  return <div className="overflow-x-auto"><Title text={p.title} /><TreeSvg root={p.root} nodes={nodes} label={p.title ?? 'tree'} /></div>;
+}
+
+function ListPanel({ p }: { p: Extract<Panel, { kind: 'list' }> }) {
+  return (
+    <div className="overflow-x-auto">
+      <Title text={p.title} />
+      <div className="flex items-start" role="list" aria-label={p.title ?? 'linked list'}>
+        {p.items.map((v, i) => {
+          const m = p.marks?.[i];
+          return (
+            <div key={i} role="listitem" aria-label={`node ${i}, value ${show(v)}${m ? ', ' + markLabel[m] : ''}`} className="flex items-start">
+              <div className="flex flex-col items-center">
+                <div className={`flex h-11 min-w-11 items-center justify-center rounded-md border px-2 text-sm font-semibold ${m ? markClass[m] : baseCell}`}>{show(v)}</div>
+                <Pointers pointers={p.pointers} index={i} />
+                {p.cycleTo === i && <div className="text-[10px] text-amber-300">tail loops here</div>}
+              </div>
+              <div className="px-1 pt-2 text-slate-500" aria-hidden>{i < p.items.length - 1 ? '\u2192' : p.cycleTo !== undefined ? '\u21BA' : '\u2192 null'}</div>
+            </div>
+          );
+        })}
+        {p.items.length === 0 && <span className="text-xs text-slate-500">null</span>}
+      </div>
+    </div>
+  );
+}
+
+function GridPanel({ p }: { p: Extract<Panel, { kind: 'grid' }> }) {
+  return (
+    <div className="overflow-x-auto">
+      <Title text={p.title} />
+      <div role="grid" aria-label={p.title ?? 'grid'} className="inline-flex flex-col gap-1">
+        {p.cells.map((row, i) => (
+          <div key={i} role="row" className="flex gap-1">
+            {row.map((v, j) => {
+              const m = p.marks?.[`${i},${j}`];
+              return <div key={j} role="gridcell" aria-label={`row ${i}, column ${j}, ${show(v) || 'empty'}${m ? ', ' + markLabel[m] : ''}`} className={`flex h-9 w-9 items-center justify-center rounded border text-sm font-semibold ${m ? markClass[m] : baseCell}`}>{show(v)}</div>;
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function IntervalsPanel({ p }: { p: Extract<Panel, { kind: 'intervals' }> }) {
+  const [lo, hi] = p.range;
+  const span = Math.max(1, hi - lo);
+  const pct = (x: number) => `${((x - lo) / span) * 100}%`;
+  const ticks = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  return (
+    <div>
+      <Title text={p.title} />
+      <div className="relative" role="list" aria-label={p.title ?? 'intervals'} style={{ height: p.items.length * 28 + 22 }}>
+        {p.at !== undefined && <div className="absolute top-0 bottom-5 border-l-2 border-dashed border-rose-300" style={{ left: pct(p.at) }} aria-label={`sweep line at ${p.at}`}><span className="absolute -top-0.5 left-1 text-[10px] text-rose-300">{p.at}</span></div>}
+        {p.items.map((it, i) => {
+          const m = p.marks?.[i];
+          return (
+            <div key={i} role="listitem" aria-label={`interval ${it.start} to ${it.end}${m ? ', ' + markLabel[m] : ''}`} className={`absolute flex h-6 items-center justify-center rounded border px-1 text-[11px] font-semibold ${m ? markClass[m] : baseCell}`} style={{ left: pct(it.start), width: `calc(${pct(it.end)} - ${pct(it.start)})`, top: i * 28 + 8, minWidth: 14 }}>
+              {it.label ?? `${it.start}-${it.end}`}
+            </div>
+          );
+        })}
+        <div className="absolute bottom-0 left-0 right-0 flex justify-between text-[10px] text-slate-500">{ticks.length <= 25 ? ticks.map((t) => <span key={t}>{t}</span>) : [lo, hi].map((t) => <span key={t}>{t}</span>)}</div>
+      </div>
+    </div>
+  );
+}
+
 export function PanelView({ panel }: { panel: Panel }) {
   switch (panel.kind) {
     case 'array': return <ArrayPanel p={panel} />;
@@ -128,6 +260,11 @@ export function PanelView({ panel }: { panel: Panel }) {
     case 'items': return <ItemsPanel p={panel} />;
     case 'graph': return <GraphPanel p={panel} />;
     case 'table': return <TablePanel p={panel} />;
-    default: return <div className="text-sm text-slate-500">Panel type "{panel.kind}" is not drawn yet.</div>;
+    case 'callTree': return <CallTreePanel p={panel} />;
+    case 'tree': return <TreePanel p={panel} />;
+    case 'list': return <ListPanel p={panel} />;
+    case 'grid': return <GridPanel p={panel} />;
+    case 'intervals': return <IntervalsPanel p={panel} />;
+    default: return <div className="text-sm text-slate-500">Unknown panel type.</div>;
   }
 }
