@@ -308,6 +308,7 @@ export const nQueens: AlgoDef<{ n: number }> = {
 interface WsIn { board: string[]; word: string }
 export const wordSearch: AlgoDef<WsIn> = {
   id: 'bt-word-search',
+  layout: 'columns',
   title: 'Word Search',
   summary: 'From every cell, walk the grid one letter at a time, marking cells as used on the way in and freeing them on the way out.',
   intuition: 'The path must spell the word using adjacent cells without reusing one. A depth-first walk with a visited mark explores all such paths and gives up on a path the moment a letter does not match.',
@@ -329,10 +330,10 @@ export const wordSearch: AlgoDef<WsIn> = {
     { key: 'done', text: 'return found;' },
   ],
   presets: [
-    { label: 'Found', input: { board: ['ABC', 'DEA', 'BCD'], word: 'ABCD' } },
-    { label: 'Needs backtracking', input: { board: ['ABA', 'CBC', 'ABA'], word: 'ABAC' } },
-    { label: 'Not found (reuse needed)', input: { board: ['AB', 'CD'], word: 'ABA' } },
-    { label: 'Single letter', input: { board: ['A'], word: 'A' } },
+    { label: 'Easy: the word snakes through the grid', input: { board: ['ABC', 'DEA', 'BCD'], word: 'ABCD' } },
+    { label: 'What if the first path hits a dead end? Watch it back up', input: { board: ['ABA', 'CBC', 'ABA'], word: 'ABAC' } },
+    { label: 'What if the word needs the same cell twice?', input: { board: ['AB', 'CD'], word: 'ABA' } },
+    { label: 'Every start cell fails fast', input: { board: ['AB', 'CD'], word: 'DDD' } },
   ],
   random: (rng) => {
     const L = 'ABC';
@@ -342,21 +343,28 @@ export const wordSearch: AlgoDef<WsIn> = {
   run({ board, word }, rec) {
     const R = board.length, C = board[0].length;
     const used = board.map(() => Array(C).fill(false) as boolean[]);
-    const dead: Record<string, Mark> = {};
+    let dead: Record<string, Mark> = {};
+    let depth = 0, cellsTried = 0;
     const view = (cur?: [number, number, Mark]) => {
       const marks: Record<string, Mark> = { ...dead };
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (used[r][c]) marks[`${r},${c}`] = 'active';
       if (cur) marks[`${cur[0]},${cur[1]}`] = cur[2];
-      return [{ kind: 'grid' as const, title: `Looking for "${word}"`, cells: board.map((s) => s.split('')), marks }];
+      return [
+        { kind: 'grid' as const, title: 'The grid (blue = on the current path, faded = dead end)', cells: board.map((s) => s.split('')), marks },
+        { kind: 'array' as const, title: `Letters of "${word}" matched so far`, items: word.split(''), marks: Object.fromEntries(word.split('').map((_, i) => [i, i < depth ? 'found' : 'dim'])) as Record<number, Mark> },
+      ];
     };
     const dfs = (r: number, c: number, k: number): boolean => {
       rec.compare();
+      cellsTried++;
       if (board[r][c] !== word[k]) {
-        rec.frame({ line: 'miss', note: `Cell (${r},${c}) holds ${board[r][c]} but letter ${k + 1} of the word is ${word[k]}. This path fails here.`, panels: view([r, c, 'swap']), vars: { r, c, k } });
+        dead[`${r},${c}`] = 'dim';
+        rec.frame({ line: 'miss', note: `This cell holds ${board[r][c]} but we need ${word[k]} next, so this path stops here without going any further.`, panels: view([r, c, 'swap']), vars: { r, c, k } });
         return false;
       }
       used[r][c] = true;
-      rec.frame({ line: 'match', note: `${board[r][c]} matches letter ${k + 1} of "${word}". Mark the cell as used${k + 1 === word.length ? ': that was the last letter, so the word is found.' : ' and look at its neighbours for the next letter.'}`, panels: view([r, c, 'found']), vars: { r, c, k } });
+      depth = k + 1;
+      rec.frame({ line: 'match', note: `${board[r][c]} is the letter we need. We lock this cell so the path cannot reuse it${k + 1 === word.length ? ', and that was the last letter, so the word is found.' : ', then look at its neighbours for the next letter.'}`, panels: view([r, c, 'found']), vars: { r, c, k } });
       if (k + 1 === word.length) return true;
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nr = r + dr, nc = c + dc;
@@ -364,13 +372,16 @@ export const wordSearch: AlgoDef<WsIn> = {
         if (dfs(nr, nc, k + 1)) return true;
       }
       used[r][c] = false;
-      rec.frame({ line: 'undo', note: `No neighbour of (${r},${c}) continues the word. Free this cell and backtrack to the previous letter.`, panels: view(), vars: { r, c, k } });
+      dead[`${r},${c}`] = 'dim';
+      depth = k;
+      rec.frame({ line: 'undo', note: `No neighbour continues the word from here, so we unlock this cell and step back one letter to try a different direction.`, panels: view(), vars: { r, c, k } });
       return false;
     };
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
-      if (dfs(r, c, 0)) { rec.frame({ line: 'done', note: `"${word}" exists in the grid.`, panels: view(), vars: { found: true } }); return true; }
+      dead = {}; depth = 0;
+      if (dfs(r, c, 0)) { rec.frame({ line: 'done', note: `"${word}" exists in the grid, found after looking at ${cellsTried} cell${cellsTried === 1 ? '' : 's'}. Dead ends are abandoned at once instead of checking every possible walk.`, panels: view(), vars: { found: true } }); return true; }
     }
-    rec.frame({ line: 'done', note: `Every start cell was tried and none spells "${word}".`, panels: view(), vars: { found: false } });
+    rec.frame({ line: 'done', note: `Every start cell was tried (${cellsTried} cells looked at in all) and no path spells "${word}".`, panels: view(), vars: { found: false } });
     return false;
   },
   reference({ board, word }) {
@@ -397,6 +408,7 @@ export const wordSearch: AlgoDef<WsIn> = {
 // ---------- Generate parentheses ----------
 export const parentheses: AlgoDef<{ n: number }> = {
   id: 'bt-parentheses',
+  layout: 'columns',
   title: 'Generate Parentheses',
   summary: 'Build strings of n pairs, adding "(" while some remain and ")" only while there is an unmatched "(" to close.',
   intuition: 'A string is valid exactly when no prefix has more closes than opens and the totals match. If you only ever add moves that keep those two rules true, every string you finish is valid and you never explore a dead branch.',
@@ -416,37 +428,46 @@ export const parentheses: AlgoDef<{ n: number }> = {
     { key: 'close', text: 'if (close < open) dfs(s + ")", open, close + 1);' },
     { key: 'done', text: 'return out;' },
   ],
-  presets: [{ label: 'n = 3', input: { n: 3 } }, { label: 'n = 1', input: { n: 1 } }, { label: 'n = 2', input: { n: 2 } }, { label: 'n = 4', input: { n: 4 } }],
+  presets: [{ label: 'Two pairs: watch refused moves fade', input: { n: 2 } }, { label: 'Three pairs: 5 valid strings', input: { n: 3 } }, { label: 'What if there is just one pair?', input: { n: 1 } }, { label: 'What if there are four pairs? Count grows fast', input: { n: 4 } }],
   random: (rng) => ({ n: randInt(rng, 1, 4) }),
   format: (i) => String(i.n),
   parse: (t) => { const n = Number(t); return Number.isInteger(n) && n >= 1 && n <= 4 ? { n } : null; },
   run({ n }, rec) {
     const t = new CallTree();
     const out: string[] = [];
-    const view = () => [t.panel('Each node is a prefix'), itemsP('Valid strings', out)];
+    const view = () => [t.panel('Each box is the string built so far (faded = a move we refused)'), itemsP('Finished valid strings', out)];
     const dfs = (s: string, open: number, close: number, parent: number | null) => {
       const id = t.add(parent, s || 'start');
       t.focus(id);
       if (s.length === 2 * n) {
         out.push(s);
         t.mark(id, 'found');
-        rec.frame({ line: 'record', note: `Length ${2 * n} reached with every prefix valid, so "${s}" is a finished answer.`, panels: view(), vars: { open, close } });
+        rec.frame({ line: 'record', note: `All ${n} pairs are placed and no step ever closed something that was not open, so "${s}" is a finished answer.`, panels: view(), vars: { open, close } });
         return;
       }
       if (open < n) {
-        rec.frame({ line: 'open', note: `${open} of ${n} "(" used, so we may open another.`, panels: view(), vars: { open, close } });
+        rec.frame({ line: 'open', note: `We have opened ${open} of ${n} pairs, so we are allowed to open another.`, panels: view(), vars: { open, close } });
         dfs(s + '(', open + 1, close, id);
+        t.focus(id);
+      } else {
+        t.mark(t.add(id, '( refused'), 'dim');
+        rec.frame({ line: 'open', note: `All ${n} opens are already used, so another "(" is refused. That whole branch is never explored.`, panels: view(), vars: { open, close } });
         t.focus(id);
       }
       if (close < open) {
-        rec.frame({ line: 'close', note: `${close} closes < ${open} opens, so there is something to close. Adding ")" keeps every prefix valid.`, panels: view(), vars: { open, close } });
+        rec.frame({ line: 'close', note: `There are ${open - close} open bracket${open - close === 1 ? '' : 's'} waiting to be closed, so closing one now keeps the string valid.`, panels: view(), vars: { open, close } });
         dfs(s + ')', open, close + 1, id);
+        t.focus(id);
+      }
+      else {
+        t.mark(t.add(id, ') refused'), 'dim');
+        rec.frame({ line: 'close', note: `Nothing is open, so a closing bracket here would be invalid. We refuse it instead of building it and throwing it away later.`, panels: view(), vars: { open, close } });
         t.focus(id);
       }
       t.mark(id, t.marks[id] === 'found' ? 'found' : 'done');
     };
     dfs('', 0, 0, null);
-    rec.frame({ line: 'done', note: `${out.length} valid strings for n = ${n}.`, panels: view(), vars: { count: out.length } });
+    rec.frame({ line: 'done', note: `${out.length} valid strings for ${n} pair${n === 1 ? '' : 's'}. Blindly writing every string of ( and ) would mean ${2 ** (2 * n)} candidates; refusing bad moves early kept us to the ${out.length} good ones.`, panels: view(), vars: { count: out.length } });
     return [...out].sort();
   },
   reference({ n }) {
