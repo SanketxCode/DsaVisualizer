@@ -44,7 +44,7 @@ export const heapSort: AlgoDef<number[]> = {
       Object.assign(m, hot);
       return [{ kind: 'bars' as const, items: [...a], marks: m, pointers: ptr }];
     };
-    const siftDown = (start: number, size: number, line: string) => {
+    const siftDown = (start: number, size: number) => {
       let i = start;
       for (;;) {
         const l = 2 * i + 1;
@@ -59,7 +59,7 @@ export const heapSort: AlgoDef<number[]> = {
           rec.frame({ line: 'sw', note: `Larger child ${a[i]} (index ${c}) beats parent: swap, parent index ${i} moves down to ${c}.`, panels: view({ [i]: 'swap', [c]: 'swap' }), vars: { i, child: c, size } });
           i = c;
         } else {
-          rec.frame({ line: line === 'build' ? 'cmp' : 'cmp', note: `Parent ${a[i]} (index ${i}) is >= its larger child ${a[c]}: heap property holds here.`, panels: view({ [i]: 'found', [c]: 'compare' }), vars: { i, child: c, size } });
+          rec.frame({ line: 'cmp', note: `Parent ${a[i]} (index ${i}) is >= its larger child ${a[c]}: heap property holds here.`, panels: view({ [i]: 'found', [c]: 'compare' }), vars: { i, child: c, size } });
           break;
         }
       }
@@ -67,7 +67,7 @@ export const heapSort: AlgoDef<number[]> = {
     rec.frame({ line: 'build', note: 'Step 1: turn the array into a max-heap, sifting down from the last parent (index n/2 - 1) to the root.', panels: view(), vars: { n } });
     for (let i = (n >> 1) - 1; i >= 0; i--) {
       rec.frame({ line: 'cmp', note: `Sift down index ${i} (value ${a[i]}).`, panels: view({ [i]: 'active' }), vars: { i } });
-      siftDown(i, n, 'build');
+      siftDown(i, n);
     }
     rec.frame({ line: 'build', note: `Heap built: the maximum ${a[0]} is at index 0.`, panels: view({ 0: 'found' }), vars: { max: a[0] } });
     for (end = n - 1; end > 0; end--) {
@@ -78,7 +78,7 @@ export const heapSort: AlgoDef<number[]> = {
       rec.frame({ line: 'ext', note: `Swap the max with the last heap slot (index ${e}). ${a[e]} is now in its final place.`, panels: view({ 0: 'swap', [e]: 'swap' }), vars: { end: e } });
       end = e;
       rec.frame({ line: 'fix', note: `Heap shrinks to indexes 0..${e - 1}. The new root ${a[0]} may violate the heap: sift it down.`, panels: view({ 0: 'active' }), vars: { size: e } });
-      siftDown(0, e, 'ext');
+      siftDown(0, e);
     }
     end = 0;
     rec.frame({ line: 'ret', note: 'Sorted.', panels: view(), vars: {} });
