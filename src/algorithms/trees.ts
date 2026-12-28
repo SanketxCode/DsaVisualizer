@@ -29,9 +29,10 @@ const bstInsert = (root: BT | null, v: number): BT => {
 type Trav = { pre: number[]; in: number[]; post: number[]; level: number[] };
 export const traversals: AlgoDef<{ t: Lv }> = {
   id: 'tree-traversals',
+  layout: 'columns',
   title: 'Tree Traversals',
   summary: 'Preorder, inorder and postorder differ only in when you visit the node relative to its two subtrees; level order uses a queue instead of recursion.',
-  intuition: 'Depth-first traversals are one recursive function with the "visit" line in three different places: before the children (preorder), between them (inorder) or after them (postorder). Level order replaces the call stack by a queue so nodes come out by depth.',
+  intuition: 'All three depth-first orders walk the same route around the tree. The only difference is when a node is written down: the first time we arrive (preorder), after its left side (inorder), or when we leave it for the last time (postorder). Level order uses a waiting line instead, so it goes row by row.',
   invariant: 'In the recursion, the call stack holds exactly the path from the root to the current node; in level order, the queue holds one frontier of nodes at depths d and d + 1.',
   traps: [
     'Inorder on a BST gives sorted order, which is why it is used for validation and kth smallest.',
@@ -63,23 +64,23 @@ export const traversals: AlgoDef<{ t: Lv }> = {
     const done: Record<string, Mark> = {};
     const out: number[] = [];
     const stack: number[] = [];
-    const view = (cur: BT | null, title: string) => [treeP(root, { ...done, ...(cur ? { [cur.id]: 'active' as Mark } : {}) }, {}, title), itemsP('Output so far', out), itemsP('Call stack / queue', [...stack], 'stack')];
-    const visit = (n: BT, line: string, what: string, title: string) => { out.push(n.v); done[n.id] = 'done'; rec.frame({ line, note: `Visit ${n.v}: ${what}`, panels: view(n, title), vars: { node: n.v, visited: out.length } }); };
+    const view = (cur: BT | null, title: string) => [treeP(root, { ...done, ...(cur ? { [cur.id]: 'active' as Mark } : {}) }, {}, title), itemsP('Order produced so far', out), itemsP('Nodes we are inside / waiting', [...stack], 'stack')];
+    const visit = (n: BT, line: string, what: string, title: string) => { out.push(n.v); done[n.id] = 'done'; rec.frame({ line, note: `${n.v}: ${what}`, panels: view(n, title), vars: { node: n.v, visited: out.length } }); };
     const res: Trav = { pre: [], in: [], post: [], level: [] };
     const dfs = (kind: 'pre' | 'in' | 'post', title: string) => {
       const go = (n: BT | null) => {
         if (!n) return;
         stack.push(n.v);
-        if (kind === 'pre') visit(n, 'pre', 'preorder visits a node before either subtree, so the root of every subtree comes first.', title);
+        if (kind === 'pre') visit(n, 'pre', 'Preorder writes a node down the moment we arrive, before looking at either side. So every parent comes before its children.', title);
         go(n.l);
-        if (kind === 'in') visit(n, 'in', 'inorder has finished the left subtree and has not started the right, so values appear left to right.', title);
+        if (kind === 'in') visit(n, 'in', 'The whole left side is done and the right side has not started, so we write the node now. In a search tree this gives sorted order.', title);
         go(n.r);
-        if (kind === 'post') visit(n, 'post', 'postorder visits a node only after both subtrees are finished.', title);
+        if (kind === 'post') visit(n, 'post', 'Both sides are finished, so we write the node last. Every child comes before its parent, like deleting a folder after its contents.', title);
         stack.pop();
       };
       for (const k of Object.keys(done)) delete done[k];
       out.length = 0;
-      rec.frame({ line: kind, note: root ? `Start ${kind}order from the root.` : `The tree is empty, so ${kind}order has nothing to visit.`, panels: view(null, title), vars: {} });
+      rec.frame({ line: kind, note: root ? `Walking the tree for ${kind}order, beginning at the root.` : `The tree is empty, so ${kind}order has nothing to visit.`, panels: view(null, title), vars: {} });
       go(root);
       res[kind] = [...out];
     };
@@ -89,17 +90,17 @@ export const traversals: AlgoDef<{ t: Lv }> = {
     for (const k of Object.keys(done)) delete done[k];
     out.length = 0;
     const q: BT[] = root ? [root] : [];
-    rec.frame({ line: 'level', note: 'Level order: a queue holds the nodes waiting to be visited.', panels: view(null, 'Level order'), vars: {} });
+    rec.frame({ line: 'level', note: 'Level order uses a waiting line instead: the top row first, then the next row, and so on.', panels: view(null, 'Level order'), vars: {} });
     while (q.length) {
       const n = q.shift()!;
       stack.length = 0; stack.push(...q.map((x) => x.v));
       if (n.l) q.push(n.l);
       if (n.r) q.push(n.r);
       stack.length = 0; stack.push(...q.map((x) => x.v));
-      visit(n, 'level', 'take it from the front of the queue and queue its children at the back, so a whole depth is finished before the next starts.', 'Level order');
+      visit(n, 'level', 'it was first in line. Its children join the back, behind this row, so a whole row finishes before the next starts.', 'Level order');
     }
     res.level = [...out];
-    rec.frame({ line: 'done', note: 'All four orders computed.', panels: [itemsP('Preorder', res.pre), itemsP('Inorder', res.in), itemsP('Postorder', res.post), itemsP('Level order', res.level)], vars: {} });
+    rec.frame({ line: 'done', note: 'Same tree, four different orders. Depth-first ones differ only in when a node is written; level order goes row by row.', panels: [itemsP('Preorder', res.pre), itemsP('Inorder', res.in), itemsP('Postorder', res.post), itemsP('Level order', res.level)], vars: {} });
     return res;
   },
   reference(input) {
@@ -124,7 +125,7 @@ export const bstOps: AlgoDef<BstIn> = {
   id: 'tree-bst-ops',
   title: 'BST: Insert, Search, Delete',
   summary: 'In a binary search tree every left value is smaller and every right value is larger, so each operation follows one root-to-leaf path. Delete has three cases.',
-  intuition: 'At each node one comparison discards a whole subtree. Deleting a node with two children replaces it by its inorder successor (smallest value in the right subtree), which keeps the ordering intact and has at most one child itself.',
+  intuition: 'At every node one comparison lets us throw away half of what is left: smaller goes left, bigger goes right. To delete a node with two children we replace it by the next bigger value (the smallest on its right), which keeps everything in order.',
   invariant: 'For every node, all values in its left subtree are smaller and all values in its right subtree are larger.',
   traps: [
     'Delete with two children: copy the successor value up, then delete the successor from the right subtree (not the original node again).',
@@ -148,7 +149,7 @@ export const bstOps: AlgoDef<BstIn> = {
     { label: 'All three cases', input: { vals: [5, 3, 8, 2, 4, 7, 9], ops: [['search', 4], ['insert', 6], ['delete', 3], ['delete', 5]] } },
     { label: 'Search miss', input: { vals: [4, 2, 6], ops: [['search', 5]] } },
     { label: 'Delete the only node', input: { vals: [1], ops: [['delete', 1], ['insert', 3]] } },
-    { label: 'Skewed (degenerate)', input: { vals: [1, 2, 3, 4], ops: [['search', 4]] } },
+    { label: 'Skewed: no benefit from the tree', input: { vals: [1, 2, 3, 4], ops: [['search', 4]] } },
   ],
   random: (rng) => ({ vals: distinctVals(rng, randInt(rng, 1, 6), 1, 9), ops: Array.from({ length: randInt(rng, 1, 4) }, (): BOp => [['insert', 'search', 'delete'][randInt(rng, 0, 2)], randInt(rng, 1, 9)]) }),
   format: (i) => `${i.vals.join(' ')} | ${i.ops.map((o) => o.join(' ')).join(', ')}`,
@@ -164,36 +165,36 @@ export const bstOps: AlgoDef<BstIn> = {
       while (cur && cur.v !== x) {
         rec.compare();
         trail[cur.id] = 'visited';
-        rec.frame({ line: 'walk', note: `${op} ${x}: ${x} ${x < cur.v ? '<' : '>'} ${cur.v}, so everything on the ${x < cur.v ? 'right' : 'left'} is irrelevant. Go ${x < cur.v ? 'left' : 'right'}.`, panels: view({ ...trail, [cur.id]: 'active' }), vars: { x, node: cur.v } });
+        rec.frame({ line: 'walk', note: `Looking for ${x}: it is ${x < cur.v ? 'smaller' : 'bigger'} than ${cur.v}, so it can only be on the ${x < cur.v ? 'left' : 'right'}. The whole ${x < cur.v ? 'right' : 'left'} side is ruled out.`, panels: view({ ...trail, [cur.id]: 'active' }), vars: { x, node: cur.v } });
         parent = cur; side = x < cur.v ? 'l' : 'r'; cur = cur[side];
       }
       if (op === 'search') {
         found.push(!!cur);
-        rec.frame({ line: 'walk', note: cur ? `Found ${x}.` : `Fell off the tree: ${x} is not present.`, panels: view(cur ? { ...trail, [cur.id]: 'found' } : trail), vars: { x, found: !!cur } });
+        rec.frame({ line: 'walk', note: cur ? `Found ${x}, without looking at the parts we ruled out.` : `We walked off the bottom, so ${x} is not in the tree.`, panels: view(cur ? { ...trail, [cur.id]: 'found' } : trail), vars: { x, found: !!cur } });
       } else if (op === 'insert') {
         if (cur) { rec.frame({ line: 'walk', note: `${x} is already in the tree; inserting duplicates is ignored here.`, panels: view({ ...trail, [cur.id]: 'found' }), vars: { x } }); continue; }
         const nn: BT = { v: x, l: null, r: null, id: 'v' + x };
         if (parent && side) parent[side] = nn; else root = nn;
         rec.write();
-        rec.frame({ line: 'insert', note: `The walk ended at an empty spot, which is exactly where ${x} belongs. Attach it as a new leaf.`, panels: view({ [nn.id]: 'found' }), vars: { x } });
+        rec.frame({ line: 'insert', note: `The search ended at an empty spot, which is exactly where ${x} belongs. It becomes a new leaf.`, panels: view({ [nn.id]: 'found' }), vars: { x } });
       } else {
         if (!cur) { rec.frame({ line: 'walk', note: `${x} is not in the tree, so there is nothing to delete.`, panels: view(trail), vars: { x } }); continue; }
         const set = (n: BT | null) => { if (parent && side) parent[side] = n; else root = n; };
-        if (!cur.l && !cur.r) { rec.frame({ line: 'leaf', note: `${x} is a leaf: just cut it off.`, panels: view({ [cur.id]: 'swap' }), vars: { x } }); set(null); }
-        else if (!cur.l || !cur.r) { const child = (cur.l ?? cur.r)!; rec.frame({ line: 'one', note: `${x} has one child (${child.v}): let the parent point to it directly.`, panels: view({ [cur.id]: 'swap', [child.id]: 'compare' }), vars: { x } }); set(child); }
+        if (!cur.l && !cur.r) { rec.frame({ line: 'leaf', note: `${x} has no children, so it can simply be removed.`, panels: view({ [cur.id]: 'swap' }), vars: { x } }); set(null); }
+        else if (!cur.l || !cur.r) { const child = (cur.l ?? cur.r)!; rec.frame({ line: 'one', note: `${x} has one child (${child.v}), which simply takes its place.`, panels: view({ [cur.id]: 'swap', [child.id]: 'compare' }), vars: { x } }); set(child); }
         else {
           let sp: BT = cur, s = cur.r;
-          rec.frame({ line: 'two', note: `${x} has two children. Find its inorder successor: the smallest value in the right subtree.`, panels: view({ [cur.id]: 'swap' }), vars: { x } });
-          while (s.l) { rec.compare(); rec.frame({ line: 'two', note: `${s.v} has a left child, so a smaller value exists. Keep going left.`, panels: view({ [cur.id]: 'swap', [s.id]: 'compare' }), vars: { x } }); sp = s; s = s.l; }
-          rec.frame({ line: 'two', note: `The successor is ${s.v}. Copy it into ${x}'s node, then remove the successor's old node (it has no left child).`, panels: view({ [cur.id]: 'swap', [s.id]: 'found' }), vars: { x, successor: s.v } });
+          rec.frame({ line: 'two', note: `${x} has two children, so we cannot just remove it. We need the next bigger value: the smallest one on its right side.`, panels: view({ [cur.id]: 'swap' }), vars: { x } });
+          while (s.l) { rec.compare(); rec.frame({ line: 'two', note: `${s.v} still has something smaller to its left, so keep going left.`, panels: view({ [cur.id]: 'swap', [s.id]: 'compare' }), vars: { x } }); sp = s; s = s.l; }
+          rec.frame({ line: 'two', note: `${s.v} is the next bigger value. It takes ${x}'s place, and its old spot is removed, so the order is still correct.`, panels: view({ [cur.id]: 'swap', [s.id]: 'found' }), vars: { x, successor: s.v } });
           if (sp === cur) cur.r = s.r; else sp.l = s.r;
           cur.v = s.v; cur.id = 'v' + s.v;
         }
         rec.write();
-        rec.frame({ line: 'done', note: `Deleted ${x}. The BST property still holds.`, panels: view(), vars: { x } });
+        rec.frame({ line: 'done', note: `${x} is gone and everything is still in order: smaller on the left, bigger on the right.`, panels: view(), vars: { x } });
       }
     }
-    rec.frame({ line: 'done', note: 'All operations done.', panels: view(), vars: { size: vals(root).length } });
+    rec.frame({ line: 'done', note: `All operations done. The tree now holds ${vals(root).length} values; each lookup only follows one path from the top.`, panels: view(), vars: { size: vals(root).length } });
     return { sorted: vals(root), found };
   },
   reference({ vals: init, ops }) {
@@ -249,10 +250,10 @@ export const heightDiameter: AlgoDef<{ t: Lv }> = {
       marks[n.id] = 'active';
       rec.compare();
       best = Math.max(best, lh + rh);
-      rec.frame({ line: 'best', note: `Node ${n.v}: left height ${lh}, right height ${rh}. A path bending here has ${lh + rh} edges. Best so far ${best}.`, panels: view(), vars: { node: n.v, lh, rh, best } });
+      rec.frame({ line: 'best', note: `At ${n.v}: the left side is ${lh} deep and the right side ${rh}. A path that bends at this node is ${lh + rh} steps long. Longest so far: ${best}.`, panels: view(), vars: { node: n.v, lh, rh, best } });
       tags[n.id] = `h=${1 + Math.max(lh, rh)}`;
       marks[n.id] = 'done';
-      rec.frame({ line: 'ret', note: `Return the height of ${n.v}'s subtree to its parent: 1 + max(${lh}, ${rh}) = ${1 + Math.max(lh, rh)}.`, panels: view(), vars: { node: n.v, height: 1 + Math.max(lh, rh) } });
+      rec.frame({ line: 'ret', note: `${n.v} tells its parent how deep it is: one more than its deeper side, so ${1 + Math.max(lh, rh)}.`, panels: view(), vars: { node: n.v, height: 1 + Math.max(lh, rh) } });
       return 1 + Math.max(lh, rh);
     };
     const height = h(root);
@@ -321,21 +322,21 @@ export const lca: AlgoDef<LcaIn> = {
       marks[n.id] = 'active';
       if (n.v === p || n.v === q) {
         tags[n.id] = `\u2192${n.v}`; marks[n.id] = 'found';
-        rec.frame({ line: 'base', note: `${n.v} is one of the targets. Return it up now: if the other target is below, this is the LCA anyway, so there is no need to search deeper.`, panels: view(), vars: { node: n.v } });
+        rec.frame({ line: 'base', note: `${n.v} is one of the two nodes we are looking for. We report it upward and stop: if the other is below, ${n.v} is the answer anyway.`, panels: view(), vars: { node: n.v } });
         return n;
       }
-      rec.frame({ line: 'kids', note: `At ${n.v}: ask both subtrees whether they contain p or q.`, panels: view(), vars: { node: n.v } });
+      rec.frame({ line: 'kids', note: `At ${n.v}: ask both sides whether they contain one of our two nodes.`, panels: view(), vars: { node: n.v } });
       const L = go(n.l), R = go(n.r);
       marks[n.id] = keep ?? 'visited';
       let ret: BT | null;
-      if (L && R) { ret = n; marks[n.id] = 'found'; answer = n.v; rec.frame({ line: 'both', note: `Left returned ${L.v} and right returned ${R.v}: the targets are on different sides, so ${n.v} is the lowest common ancestor.`, panels: view(), vars: { node: n.v } }); }
-      else { ret = L ?? R; rec.frame({ line: 'one', note: ret ? `Only one side found a target, so pass ${ret.v} upward.` : `Neither side has a target; return null.`, panels: view(), vars: { node: n.v } }); }
+      if (L && R) { ret = n; marks[n.id] = 'found'; answer = n.v; rec.frame({ line: 'both', note: `One node was found on the left and one on the right, so their paths split here. ${n.v} is the lowest shared ancestor.`, panels: view(), vars: { node: n.v } }); }
+      else { ret = L ?? R; rec.frame({ line: 'one', note: ret ? `Only one side found something, so we pass that news upward.` : `Neither side contains either node, so nothing to report.`, panels: view(), vars: { node: n.v } }); }
       tags[n.id] = ret ? `\u2192${ret.v}` : '\u2192null';
       return ret;
     };
     const r = go(root)!;
     if (answer < 0) answer = r.v;
-    rec.frame({ line: 'done', note: `The lowest common ancestor of ${p} and ${q} is ${answer}.`, panels: [treeP(root, { ...marks, ...Object.fromEntries(all.filter((n) => n.v === answer).map((n) => [n.id, 'found' as Mark])) }, tags, 'Answer')], vars: { answer } });
+    rec.frame({ line: 'done', note: `The lowest common ancestor of ${p} and ${q} is ${answer}: the lowest node that has both of them below it (or is one of them).`, panels: [treeP(root, { ...marks, ...Object.fromEntries(all.filter((n) => n.v === answer).map((n) => [n.id, 'found' as Mark])) }, tags, 'Answer')], vars: { answer } });
     return answer;
   },
   reference({ t, p, q }) {
@@ -395,17 +396,17 @@ export const validateBst: AlgoDef<{ t: Lv }> = {
       rec.compare();
       if (n.v <= lo || n.v >= hi) {
         marks[n.id] = 'swap';
-        rec.frame({ line: 'range', note: `${n.v} is not strictly between ${f(lo)} and ${f(hi)}. Some ancestor forbids it, so this is not a BST.`, panels: view(), vars: { node: n.v, low: f(lo), high: f(hi) } });
+        rec.frame({ line: 'range', note: `${n.v} must be between ${f(lo)} and ${f(hi)}, but it is not. An ancestor higher up forbids it, so this is not a search tree.`, panels: view(), vars: { node: n.v, low: f(lo), high: f(hi) } });
         return false;
       }
-      rec.frame({ line: 'kids', note: `${n.v} fits in (${f(lo)}, ${f(hi)}). Its left subtree must stay below ${n.v}; its right subtree must stay above ${n.v} (and every older bound still applies).`, panels: view(), vars: { node: n.v, low: f(lo), high: f(hi) } });
+      rec.frame({ line: 'kids', note: `${n.v} fits its allowed range (${f(lo)} to ${f(hi)}). Its left side now has to stay below ${n.v} and its right side above it, on top of every older limit.`, panels: view(), vars: { node: n.v, low: f(lo), high: f(hi) } });
       const ok = go(n.l, lo, n.v) && go(n.r, n.v, hi);
       if (ok) marks[n.id] = 'done';
       return ok;
     };
-    rec.frame({ line: 'check', note: 'Start with no restriction at all: (-inf, +inf).', panels: view(), vars: {} });
+    rec.frame({ line: 'check', note: 'The root may be any value, so the allowed range starts out unlimited.', panels: view(), vars: {} });
     const ok = go(root, -Infinity, Infinity);
-    rec.frame({ line: 'done', note: ok ? 'Every node respected its window: valid BST.' : 'A node broke its window: not a valid BST.', panels: view(), vars: { valid: ok } });
+    rec.frame({ line: 'done', note: ok ? 'Every node stayed within its range: a valid search tree.' : 'A node broke its range: not a valid search tree.', panels: view(), vars: { valid: ok } });
     return ok;
   },
   reference({ t }) { const v = vals(fromLevel(t)); return v.every((x, i) => !i || v[i - 1] < x); },
