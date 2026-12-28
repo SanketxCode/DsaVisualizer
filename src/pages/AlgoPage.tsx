@@ -61,10 +61,10 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
   return (
     <div className="mx-auto max-w-5xl px-4 pb-40 pt-5 sm:px-6">
       <nav className="flex items-center justify-between text-sm" aria-label="Breadcrumb">
-        <a href="#/" className="text-slate-400 hover:text-white">← {track?.title ?? 'All topics'}</a>
-        <span className="flex gap-4">
-          {prev && <a href={`#/a/${prev.id}`} className="text-slate-400 hover:text-white">‹ {prev.title}</a>}
-          {next && <a href={`#/a/${next.id}`} className="text-cyan-300 hover:text-cyan-200">{next.title} ›</a>}
+        <a href="#/" className="min-w-0 truncate text-slate-400 hover:text-white">← {track?.title ?? 'All topics'}</a>
+        <span className="flex shrink-0 gap-3 sm:gap-4">
+          {prev && <a href={`#/a/${prev.id}`} className="text-slate-400 hover:text-white" aria-label={`Previous: ${prev.title}`} title={prev.title}>‹<span className="hidden sm:inline"> {prev.title}</span><span className="sm:hidden"> Prev</span></a>}
+          {next && <a href={`#/a/${next.id}`} className="text-cyan-300 hover:text-cyan-200" aria-label={`Next: ${next.title}`} title={next.title}><span className="hidden sm:inline">{next.title} </span><span className="sm:hidden">Next </span>›</a>}
         </span>
       </nav>
 
