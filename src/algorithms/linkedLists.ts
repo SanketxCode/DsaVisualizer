@@ -5,9 +5,10 @@ import { fmt, itemsP, listP, parseNums, randArr, sortedArr } from './viz';
 // ---------- Reverse a list ----------
 export const reverseList: AlgoDef<{ a: number[] }> = {
   id: 'll-reverse',
+  layout: 'columns',
   title: 'Reverse a Linked List',
   summary: 'Walk the list once, pointing each node back at the node before it, using three pointers: prev, cur and next.',
-  intuition: 'Reversal is just flipping every arrow. The only danger is losing the rest of the list the moment you flip an arrow, so save cur.next before you overwrite it.',
+  intuition: 'Reversing is just turning every arrow around, one node at a time. The danger: the moment we turn an arrow, we lose the way to the rest of the list. So first we remember what comes next, then turn the arrow, then step forward.',
   invariant: 'prev is the head of the already-reversed part, cur is the head of the part not yet visited, and the two parts together hold every node.',
   traps: [
     'Save next = cur.next before setting cur.next = prev, or the tail of the list is lost.',
@@ -40,19 +41,19 @@ export const reverseList: AlgoDef<{ a: number[] }> = {
       const rev = a.slice(0, k).reverse();
       const rest = a.slice(k);
       return [
-        listP(rev, marks.rev ?? {}, rev.length ? [{ name: 'prev', index: 0 }] : [], 'Reversed part (arrows now point back)'),
-        listP(rest, marks.rest ?? {}, rest.length ? [{ name: 'cur', index: 0 }, ...(nextShown && rest.length > 1 ? [{ name: 'next', index: 1 }] : [])] : [], 'Not yet visited'),
+        listP(rev, marks.rev ?? {}, rev.length ? [{ name: 'previous', index: 0 }] : [], 'Already turned around (arrows point back)'),
+        listP(rest, marks.rest ?? {}, rest.length ? [{ name: 'current', index: 0 }, ...(nextShown && rest.length > 1 ? [{ name: 'next', index: 1 }] : [])] : [], 'Still to do (current and next)'),
       ];
     };
-    rec.frame({ line: 'init', note: a.length ? 'prev starts as null (nothing reversed yet) and cur points at the head.' : 'The list is empty: there is nothing to reverse, and prev (null) is the answer.', panels: view(false), vars: { prev: 'null', cur: a.length ? a[0] : 'null' } });
+    rec.frame({ line: 'init', note: a.length ? 'Nothing is turned around yet. We stand on the first node and will work our way to the end.' : 'The list is empty, so there is nothing to reverse.', panels: view(false), vars: { prev: 'null', cur: a.length ? a[0] : 'null' } });
     while (k < a.length) {
-      rec.frame({ line: 'save', note: `Remember next = ${a[k + 1] ?? 'null'} before touching cur's arrow, otherwise the rest of the list would be lost.`, panels: view(true, { rest: { 0: 'active' } }), vars: { cur: a[k], next: a[k + 1] ?? 'null' } });
+      rec.frame({ line: 'save', note: `First remember who comes next (${a[k + 1] ?? 'nobody'}). Once we turn this arrow around, that is the only way we could still find the rest of the list.`, panels: view(true, { rest: { 0: 'active' } }), vars: { cur: a[k], next: a[k + 1] ?? 'null' } });
       rec.write();
-      rec.frame({ line: 'flip', note: `Point ${a[k]} back at ${k === 0 ? 'null' : a[k - 1]}: it joins the front of the reversed part.`, panels: view(true, { rest: { 0: 'swap' } }), vars: { cur: a[k], prev: k === 0 ? 'null' : a[k - 1] } });
+      rec.frame({ line: 'flip', note: `Now turn ${a[k]}'s arrow around so it points back at ${k === 0 ? 'nothing (it becomes the new end)' : a[k - 1]}. It joins the reversed part.`, panels: view(true, { rest: { 0: 'swap' } }), vars: { cur: a[k], prev: k === 0 ? 'null' : a[k - 1] } });
       k++;
-      rec.frame({ line: 'advance', note: `Move prev to ${a[k - 1]} and cur to ${a[k] ?? 'null'}.`, panels: view(false, { rev: { 0: 'done' } }), vars: { prev: a[k - 1], cur: a[k] ?? 'null' } });
+      rec.frame({ line: 'advance', note: `Step forward: ${a[k - 1]} is now the last one turned around, and we move on to ${a[k] ?? 'the end of the list'}.`, panels: view(false, { rev: { 0: 'done' } }), vars: { prev: a[k - 1], cur: a[k] ?? 'null' } });
     }
-    rec.frame({ line: 'done', note: 'cur is null, so every arrow is flipped. prev is the new head.', panels: view(false, { rev: Object.fromEntries(a.map((_, i) => [i, 'done'])) }), vars: { head: a.length ? a[a.length - 1] : 'null' } });
+    rec.frame({ line: 'done', note: `We ran off the end, so every arrow is turned around. ${a.length ? `The old last node, ${a[a.length - 1]}, is the new first node. It took ${a.length} step${a.length === 1 ? '' : 's'}, one per node, with no extra list.` : ''}`, panels: view(false, { rev: Object.fromEntries(a.map((_, i) => [i, 'done'])) }), vars: { head: a.length ? a[a.length - 1] : 'null' } });
     return [...a].reverse();
   },
   reference({ a }) { const out: number[] = []; for (let i = a.length - 1; i >= 0; i--) out.push(a[i]); return out; },
@@ -85,7 +86,7 @@ export const floydCycle: AlgoDef<CycIn> = {
   ],
   presets: [
     { label: 'Cycle back to index 1', input: { vals: [3, 2, 0, -4], pos: 1 } },
-    { label: 'No cycle', input: { vals: [1, 2, 3, 4], pos: -1 } },
+    { label: 'No cycle (fast falls off the end)', input: { vals: [1, 2, 3, 4], pos: -1 } },
     { label: 'Whole list loops', input: { vals: [1, 2, 3], pos: 0 } },
     { label: 'Single node loops to itself', input: { vals: [5], pos: 0 } },
   ],
@@ -96,29 +97,29 @@ export const floydCycle: AlgoDef<CycIn> = {
     const nx = (i: number) => (i < 0 ? -1 : i + 1 < n ? i + 1 : pos);
     const view = (s: number, f: number, marks: Record<number, Mark> = {}) => [listP(vals, marks, [...(s >= 0 ? [{ name: 'slow', index: s }] : []), ...(f >= 0 ? [{ name: 'fast', index: f }] : [])], pos >= 0 ? `Tail links back to index ${pos}` : 'Tail links to null', pos >= 0 ? pos : undefined)];
     let slow = 0, fast = 0;
-    rec.frame({ line: 'init', note: 'Both pointers start at the head.', panels: view(0, 0), vars: { slow: 0, fast: 0 } });
+    rec.frame({ line: 'init', note: 'A slow walker and a fast walker both start at the head. If the path loops, the fast one will lap the slow one.', panels: view(0, 0), vars: { slow: 0, fast: 0 } });
     let met = false;
     while (fast >= 0 && nx(fast) >= 0) {
       slow = nx(slow); fast = nx(nx(fast));
       rec.compare();
-      rec.frame({ line: 'step', note: `Slow moves 1 step, fast moves 2. Slow is at index ${slow}, fast at ${fast < 0 ? 'null' : fast}.`, panels: view(slow, fast), vars: { slow, fast } });
+      rec.frame({ line: 'step', note: `Slow takes 1 step, fast takes 2. ${fast < 0 ? 'Fast has fallen off the end.' : 'On a loop the gap between them shrinks by one each time, so fast cannot jump over slow.'}`, panels: view(slow, fast), vars: { slow, fast } });
       if (fast >= 0 && slow === fast) {
         met = true;
-        rec.frame({ line: 'meet', note: `They are on the same node (index ${slow}). Fast can only catch slow inside a loop, so a cycle exists.`, panels: view(slow, fast, { [slow]: 'found' }), vars: { slow, fast } });
+        rec.frame({ line: 'meet', note: `They stand on the same node. Fast can only catch up with slow by going round a loop, so the list has a cycle.`, panels: view(slow, fast, { [slow]: 'found' }), vars: { slow, fast } });
         break;
       }
     }
     if (!met) {
-      rec.frame({ line: 'none', note: 'Fast reached the end of the list. A list that ends cannot have a cycle.', panels: view(slow, -1), vars: { slow } });
+      rec.frame({ line: 'none', note: 'Fast reached the end of the list. A path that ends cannot loop, so there is no cycle.', panels: view(slow, -1), vars: { slow } });
       return -1;
     }
     slow = 0;
-    rec.frame({ line: 'restart', note: `Put slow back at the head and move both pointers one step at a time. The head and the meeting point are the same distance from the entrance, so they meet there.`, panels: view(slow, fast), vars: { slow, fast } });
+    rec.frame({ line: 'restart', note: `Next, find where the loop starts. Put slow back at the head and move both one step at a time. The head and the meeting point are equally far from the loop entrance, so they will meet exactly there.`, panels: view(slow, fast), vars: { slow, fast } });
     while (slow !== fast) {
       slow = nx(slow); fast = nx(fast);
-      rec.frame({ line: 'restart', note: `Both step once: slow ${slow}, fast ${fast}.`, panels: view(slow, fast), vars: { slow, fast } });
+      rec.frame({ line: 'restart', note: `Both take one step, still not at the same node.`, panels: view(slow, fast), vars: { slow, fast } });
     }
-    rec.frame({ line: 'done', note: `They meet at index ${slow}: the node where the cycle begins.`, panels: view(slow, fast, { [slow]: 'found' }), vars: { entrance: slow } });
+    rec.frame({ line: 'done', note: `They meet again at index ${slow}: that is where the loop begins. Only two pointers and no extra memory were needed, however long the list is.`, panels: view(slow, fast, { [slow]: 'found' }), vars: { entrance: slow } });
     return slow;
   },
   reference({ vals, pos }) {
@@ -252,7 +253,7 @@ export const lruCache: AlgoDef<LruIn> = {
   id: 'll-lru-cache',
   title: 'LRU Cache',
   summary: 'A hash map for O(1) lookup plus a doubly linked list ordered by recency: every get or put moves the key to the front, and when full the node at the back is evicted.',
-  intuition: 'You need two things in O(1): find an entry by key (hash map) and move or remove an entry from the middle of an ordering (doubly linked list, because you hold a pointer to the node). Neither structure alone can do both.',
+  intuition: 'A cache that forgets the item you have not used for the longest time. You need two things in O(1): find an entry by key (hash map) and move or remove an entry from the middle of an ordering (doubly linked list, because you hold a pointer to the node). Neither structure alone can do both.',
   invariant: 'The list runs from most recently used (front) to least recently used (back), has at most cap nodes, and the map contains exactly the keys in the list.',
   traps: [
     'A get that hits also counts as a use: it must move the node to the front.',
@@ -274,6 +275,7 @@ export const lruCache: AlgoDef<LruIn> = {
   presets: [
     { label: 'Classic (cap 2)', input: { cap: 2, ops: [['put', 1, 1], ['put', 2, 2], ['get', 1], ['put', 3, 3], ['get', 2], ['put', 4, 4], ['get', 1], ['get', 3], ['get', 4]] } },
     { label: 'Update existing key', input: { cap: 2, ops: [['put', 1, 1], ['put', 2, 2], ['put', 1, 10], ['put', 3, 3], ['get', 1], ['get', 2]] } },
+    { label: 'Recently used survives', input: { cap: 2, ops: [['put', 1, 1], ['put', 2, 2], ['get', 1], ['put', 3, 3], ['get', 1], ['get', 2]] } },
     { label: 'Capacity 1', input: { cap: 1, ops: [['put', 1, 1], ['put', 2, 2], ['get', 1], ['get', 2]] } },
   ],
   random: (rng) => ({ cap: randInt(rng, 1, 3), ops: Array.from({ length: randInt(rng, 4, 9) }, (): Op => (rng() < 0.55 ? ['put', randInt(rng, 1, 4), randInt(rng, 1, 9)] : ['get', randInt(rng, 1, 4)])) }),
@@ -282,33 +284,33 @@ export const lruCache: AlgoDef<LruIn> = {
     const list: [number, number][] = []; // front = most recent
     const gets: number[] = [];
     const view = (marks: Record<number, Mark> = {}) => [
-      listP(list.map(([k, v]) => `${k}:${v}`), marks, list.length ? [{ name: 'MRU', index: 0 }, ...(list.length > 1 ? [{ name: 'LRU', index: list.length - 1 }] : [])] : [], `Recency list, capacity ${cap} (key:value)`),
-      itemsP('Hash map keys', list.map(([k]) => k).sort((a, b) => a - b)),
+      listP(list.map(([k, v]) => `${k}:${v}`), marks, list.length ? [{ name: 'MRU', index: 0 }, ...(list.length > 1 ? [{ name: 'LRU', index: list.length - 1 }] : [])] : [], `Newest on the left, oldest on the right (capacity ${cap}, key:value)`),
+      itemsP('Lookup table: keys we hold', list.map(([k]) => k).sort((a, b) => a - b)),
     ];
-    rec.frame({ line: 'init', note: `Empty cache with capacity ${cap}. The map finds a key fast; the list remembers who was used when.`, panels: view(), vars: { cap } });
+    rec.frame({ line: 'init', note: `An empty cache that holds ${cap} item${cap === 1 ? '' : 's'}. The lookup table finds an item instantly; the list keeps them in order of use, newest first, oldest last.`, panels: view(), vars: { cap } });
     for (const op of ops) {
       const idx = list.findIndex(([k]) => k === op[1]);
       if (op[0] === 'get') {
         rec.compare();
-        if (idx < 0) { gets.push(-1); rec.frame({ line: 'get', note: `get(${op[1]}): the map has no such key, so return -1. Nothing changes.`, panels: view(), vars: { key: op[1], result: -1 } }); continue; }
+        if (idx < 0) { gets.push(-1); rec.frame({ line: 'get', note: `Asked for ${op[1]}, but it is not in the cache (a miss), so nothing changes.`, panels: view(), vars: { key: op[1], result: -1 } }); continue; }
         const [e] = list.splice(idx, 1); list.unshift(e); rec.write(); gets.push(e[1]);
-        rec.frame({ line: 'get', note: `get(${op[1]}) = ${e[1]}. The key was just used, so its node moves to the front (most recent).`, panels: view({ 0: 'found' }), vars: { key: op[1], result: e[1] } });
+        rec.frame({ line: 'get', note: `Found ${op[1]} (value ${e[1]}). Since it was just used, it moves to the front as the most recently used.`, panels: view({ 0: 'found' }), vars: { key: op[1], result: e[1] } });
       } else if (idx >= 0) {
         list.splice(idx, 1); list.unshift([op[1], op[2]!]); rec.write();
-        rec.frame({ line: 'update', note: `put(${op[1]}, ${op[2]}): key exists, so update its value and move it to the front. No eviction is needed.`, panels: view({ 0: 'active' }), vars: { key: op[1], value: op[2]! } });
+        rec.frame({ line: 'update', note: `${op[1]} is already stored, so we just update it and move it to the front. No room needed.`, panels: view({ 0: 'active' }), vars: { key: op[1], value: op[2]! } });
       } else {
         list.unshift([op[1], op[2]!]); rec.write();
-        rec.frame({ line: 'insert', note: `put(${op[1]}, ${op[2]}): new key, add it at the front and record it in the map.`, panels: view({ 0: 'active' }), vars: { key: op[1], value: op[2]! } });
+        rec.frame({ line: 'insert', note: `${op[1]} is new. It goes at the front as the most recently used.`, panels: view({ 0: 'active' }), vars: { key: op[1], value: op[2]! } });
         if (list.length > cap) {
           const last = list.length - 1;
           const gone = list[last];
-          rec.frame({ line: 'evict', note: `Over capacity (${list.length} > ${cap}). Evict the least recently used node, key ${gone[0]}, from the back, and delete it from the map.`, panels: view({ [last]: 'swap' }), vars: { evicted: gone[0] } });
+          rec.frame({ line: 'evict', note: `Too many items (${list.length} but room for ${cap}). We drop the one unused for the longest: ${gone[0]}, at the back of the list.`, panels: view({ [last]: 'swap' }), vars: { evicted: gone[0] } });
           list.pop();
-          rec.frame({ line: 'evict', note: `Key ${gone[0]} is gone.`, panels: view(), vars: { size: list.length } });
+          rec.frame({ line: 'evict', note: `${gone[0]} is gone from both the list and the lookup table.`, panels: view(), vars: { size: list.length } });
         }
       }
     }
-    rec.frame({ line: 'done', note: `All operations processed. Final order, most recent first: ${list.map(([k]) => k).join(', ') || 'empty'}.`, panels: view(), vars: { size: list.length } });
+    rec.frame({ line: 'done', note: `Done. The cache keeps ${list.length} item${list.length === 1 ? '' : 's'}, newest to oldest: ${list.map(([k]) => k).join(', ') || 'empty'}. Every step was a quick move, never a search.`, panels: view(), vars: { size: list.length } });
     return { gets, order: list.map(([k, v]) => `${k}:${v}`) };
   },
   reference({ cap, ops }) {

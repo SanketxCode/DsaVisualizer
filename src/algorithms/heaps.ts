@@ -14,7 +14,7 @@ export const heapSift: AlgoDef<SiftIn> = {
   id: 'heap-sift',
   title: 'Heap: Sift Up, Sift Down, Heapify',
   summary: 'A min-heap is an array viewed as a tree where every parent is no larger than its children. Sift down repairs it after the root changes, sift up after a new leaf, and heapify builds one in O(n).',
-  intuition: 'The shape is fixed (a complete tree packed into an array), so only values move. A bad value swaps with its smaller child on the way down, or with its parent on the way up, until the parent-child order holds again. That path is at most the tree height, log n.',
+  intuition: 'A heap is a tree where every parent is smaller than its children, so the smallest value is always on top. A misplaced value just swaps its way up or down until the rule holds again. The tree is short (about log n levels), so that is only a few swaps.',
   invariant: 'Apart from the single element being moved, every parent is <= its children, and the shape is a complete binary tree.',
   traps: [
     'Sift down swaps with the smaller child; swapping with the larger one can break the order on the other side.',
@@ -33,6 +33,7 @@ export const heapSift: AlgoDef<SiftIn> = {
     { key: 'done', text: 'return out;   // ascending' },
   ],
   presets: [
+    { label: 'Already sorted input (nothing to fix)', input: { a: [1, 2, 3, 4, 5, 6], ins: 7 } },
     { label: 'Reverse sorted', input: { a: [9, 8, 7, 6, 5, 4], ins: 1 } },
     { label: 'Already a heap', input: { a: [1, 3, 2, 7, 4, 5], ins: 6 } },
     { label: 'Duplicates', input: { a: [4, 4, 2, 2], ins: 3 } },
@@ -44,38 +45,38 @@ export const heapSift: AlgoDef<SiftIn> = {
     const h = [...a];
     const out: number[] = [];
     const extra = () => [itemsP('Extracted in order', out, 'queue')];
-    const down = (i: number, n: number, why: string) => {
+    const down = (i: number, n: number, _why: string) => {
       for (;;) {
         const l = 2 * i + 1, r = l + 1;
         let m = i;
         rec.compare(); if (l < n && h[l] < h[m]) m = l;
         if (r < n) rec.compare(); if (r < n && h[r] < h[m]) m = r;
         const mk: Record<number, Mark> = { [i]: 'active' }; if (l < n) mk[l] = 'compare'; if (r < n) mk[r] = 'compare';
-        if (m === i) { rec.frame({ line: 'down', note: `${why}: ${h[i]} is no larger than its ${l < n ? 'children' : 'children (none)'}, so it is in place. Stop.`, panels: [...heapView(h.slice(0, n), { ...mk, [i]: 'done' }), ...extra()], vars: { i } }); return; }
-        rec.frame({ line: 'down', note: `${why}: ${h[i]} is larger than its smaller child ${h[m]}, so swap with that child (the smaller child must become the parent).`, panels: [...heapView(h.slice(0, n), { ...mk, [m]: 'swap' }), ...extra()], vars: { i, child: m } });
+        if (m === i) { rec.frame({ line: 'down', note: `${h[i]} is no bigger than its ${l < n ? 'children' : 'children (it has none)'}, so every parent is smaller than its children here. It stays put.`, panels: [...heapView(h.slice(0, n), { ...mk, [i]: 'done' }), ...extra()], vars: { i } }); return; }
+        rec.frame({ line: 'down', note: `${h[i]} is bigger than its child ${h[m]}, which breaks the rule. Swapping with the smaller child fixes it, and the smaller one moves up.`, panels: [...heapView(h.slice(0, n), { ...mk, [m]: 'swap' }), ...extra()], vars: { i, child: m } });
         [h[i], h[m]] = [h[m], h[i]]; rec.write(); i = m;
       }
     };
-    rec.frame({ line: 'heapify', note: `Array ${a.join(', ')} drawn as a complete tree. Heapify repairs it from the last parent upward.`, panels: [...heapView(h), ...extra()], vars: { n: h.length } });
+    rec.frame({ line: 'heapify', note: `The same numbers (${a.join(', ')}) drawn as a tree, filled top to bottom. We fix it from the lowest parents upward, so everything below is already in order when we reach a node.`, panels: [...heapView(h), ...extra()], vars: { n: h.length } });
     for (let i = (h.length >> 1) - 1; i >= 0; i--) down(i, h.length, `Heapify at index ${i}`);
-    rec.frame({ line: 'heapify', note: 'Heapify done: every parent is <= its children.', panels: [...heapView(h), ...extra()], vars: { root: h[0] } });
+    rec.frame({ line: 'heapify', note: 'Done: every parent is smaller than or equal to its children, so the smallest value is on top.', panels: [...heapView(h), ...extra()], vars: { root: h[0] } });
     h.push(ins);
     let i = h.length - 1;
-    rec.frame({ line: 'up', note: `Insert ${ins} as the next leaf (the shape stays complete), then sift it up while it is smaller than its parent.`, panels: [...heapView(h, { [i]: 'active' }), ...extra()], vars: { ins } });
+    rec.frame({ line: 'up', note: `Add ${ins} in the next free spot at the bottom. Then it climbs while it is smaller than its parent.`, panels: [...heapView(h, { [i]: 'active' }), ...extra()], vars: { ins } });
     while (i > 0) {
       const p = (i - 1) >> 1;
       rec.compare();
-      if (h[p] <= h[i]) { rec.frame({ line: 'up', note: `Parent ${h[p]} <= ${h[i]}: the order holds. Stop.`, panels: [...heapView(h, { [i]: 'done', [p]: 'compare' }), ...extra()], vars: { i } }); break; }
-      rec.frame({ line: 'up', note: `Parent ${h[p]} > ${h[i]}, so swap them: the smaller value belongs higher.`, panels: [...heapView(h, { [i]: 'swap', [p]: 'swap' }), ...extra()], vars: { i } });
+      if (h[p] <= h[i]) { rec.frame({ line: 'up', note: `Its parent ${h[p]} is not bigger, so the rule holds and it stops climbing.`, panels: [...heapView(h, { [i]: 'done', [p]: 'compare' }), ...extra()], vars: { i } }); break; }
+      rec.frame({ line: 'up', note: `Its parent ${h[p]} is bigger, which breaks the rule. They swap, so the smaller one moves up.`, panels: [...heapView(h, { [i]: 'swap', [p]: 'swap' }), ...extra()], vars: { i } });
       [h[p], h[i]] = [h[i], h[p]]; rec.write(); i = p;
     }
     while (h.length) {
       out.push(h[0]);
-      rec.frame({ line: 'extract', note: `The minimum is always the root: take ${h[0]}. Move the last leaf to the root and sift it down.`, panels: [...heapView(h, { 0: 'found' }), ...extra()], vars: { min: h[0] } });
+      rec.frame({ line: 'extract', note: `The smallest value is always on top, so take ${h[0]}. To refill the top, move the last item there and let it sink to its place.`, panels: [...heapView(h, { 0: 'found' }), ...extra()], vars: { min: h[0] } });
       const last = h.pop()!;
       if (h.length) { h[0] = last; down(0, h.length, 'Sift down the new root'); }
     }
-    rec.frame({ line: 'done', note: 'The heap is empty and the extracted values are in ascending order, which is heap sort.', panels: extra(), vars: { count: out.length } });
+    rec.frame({ line: 'done', note: `The heap is empty and the ${out.length} values came out smallest first. Repeating this is exactly heap sort.`, panels: extra(), vars: { count: out.length } });
     return out;
   },
   reference({ a, ins }) { return [...a, ins].sort((x, y) => x - y); },
@@ -86,7 +87,7 @@ export const topK: AlgoDef<{ a: number[]; k: number }> = {
   id: 'heap-top-k',
   title: 'Top K Largest (Min-Heap of Size K)',
   summary: 'Keep a min-heap of the k largest values seen so far; a new value only matters if it beats the smallest of them, which sits at the root.',
-  intuition: 'To know the k largest you only need to be able to throw away the smallest candidate quickly. A min-heap hands you that smallest one in O(1) and replaces it in O(log k), so the whole pass is O(n log k) with O(k) memory, and it works on a stream.',
+  intuition: 'To keep the k biggest numbers we only need to know the weakest of our current picks, so we can kick it out when something better arrives. A small heap always shows its smallest member on top, which is exactly that weakest pick. Memory stays at k, even for endless streams.',
   invariant: 'After each element the heap holds the k largest values seen so far (or all of them if fewer than k), and its root is the k-th largest.',
   traps: [
     'Use a MIN-heap for the k largest (and a max-heap for the k smallest); it feels backwards but the root is the one you evict.',
@@ -118,19 +119,19 @@ export const topK: AlgoDef<{ a: number[]; k: number }> = {
       const x = a[i];
       if (h.a.length < k) {
         h.push(x); rec.write();
-        rec.frame({ line: 'fill', note: `The heap has room (${h.a.length} of ${k}), so ${x} goes in.`, panels: view(i), vars: { x, size: h.a.length } });
+        rec.frame({ line: 'fill', note: `We still have room (${h.a.length} of ${k} picks), so ${x} joins the picks for now.`, panels: view(i), vars: { x, size: h.a.length } });
         continue;
       }
       rec.compare();
       if (x > h.a[0]) {
         const old = h.pop(); h.push(x); rec.write(2);
-        rec.frame({ line: 'cmp', note: `${x} > root ${old}. The root is the smallest of the current top ${k}, so ${old} is out and ${x} is in.`, panels: view(i), vars: { x, evicted: old } });
+        rec.frame({ line: 'cmp', note: `${x} beats our weakest pick, ${old}. So ${old} is dropped and ${x} takes its place.`, panels: view(i), vars: { x, evicted: old } });
       } else {
-        rec.frame({ line: 'skip', note: `${x} <= root ${h.a[0]}: at least ${k} values are already as large, so ${x} cannot be in the top ${k}. Skip.`, panels: view(i, { [i]: 'dim' }), vars: { x, root: h.a[0] } });
+        rec.frame({ line: 'skip', note: `${x} does not beat our weakest pick (${h.a[0]}). We already hold ${k} numbers at least this big, so ${x} cannot be in the top ${k}.`, panels: view(i, { [i]: 'dim' }), vars: { x, root: h.a[0] } });
       }
     }
     const res = [...h.a].sort((x, y) => y - x);
-    rec.frame({ line: 'done', note: `Top ${k}, largest first: ${res.join(', ')}. The k-th largest is ${res[res.length - 1]}.`, panels: heapView([...h.a]), vars: { kth: res[res.length - 1] } });
+    rec.frame({ line: 'done', note: `The ${k} largest of ${a.length} numbers: ${res.join(', ')}. We never held more than ${k} at a time, and the weakest of them, ${res[res.length - 1]}, is the ${k}th largest.`, panels: heapView([...h.a]), vars: { kth: res[res.length - 1] } });
     return res;
   },
   reference({ a, k }) { return [...a].sort((x, y) => y - x).slice(0, k); },
@@ -176,20 +177,20 @@ export const mergeK: AlgoDef<{ lists: number[][] }> = {
       itemsP('Merged output', out, 'queue'),
     ];
     lists.forEach((l, i) => { if (l.length) { h.push(l[0] * 10 + i); pos[i] = 0; rec.write(); } else pos[i] = 0; });
-    rec.frame({ line: 'init', note: 'Put the first value of every non-empty list into the heap. The smallest of all values is one of these.', panels: view(), vars: { size: h.a.length } });
+    rec.frame({ line: 'init', note: 'Only the first value of each list can be the overall smallest, so just those go into the heap.', panels: view(), vars: { size: h.a.length } });
     while (h.a.length) {
       const e = h.pop();
       const v = Math.floor(e / 10), i = e % 10;
       out.push(v); rec.compare(h.a.length + 1);
       const j = pos[i];
-      rec.frame({ line: 'pop', note: `Pop the smallest front: ${v} from list ${i}. Nothing smaller is left anywhere, so it is next in the output.`, panels: view([...lists.map((): Record<number, Mark> => ({})).map((m, x) => (x === i ? { [j]: 'found' as Mark } : m))]), vars: { v, list: i } });
+      rec.frame({ line: 'pop', note: `The smallest front value is ${v}, from list ${i}. Nothing smaller is left anywhere, so it is next in the answer.`, panels: view([...lists.map((): Record<number, Mark> => ({})).map((m, x) => (x === i ? { [j]: 'found' as Mark } : m))]), vars: { v, list: i } });
       pos[i]++;
       if (pos[i] < lists[i].length) {
         h.push(lists[i][pos[i]] * 10 + i); rec.write();
-        rec.frame({ line: 'push', note: `List ${i}'s next value, ${lists[i][pos[i]]}, becomes its new front and enters the heap.`, panels: view(), vars: { list: i, pushed: lists[i][pos[i]] } });
-      } else rec.frame({ line: 'push', note: `List ${i} is exhausted; nothing to push.`, panels: view(), vars: { list: i } });
+        rec.frame({ line: 'push', note: `List ${i} has a new front value, ${lists[i][pos[i]]}, so it joins the heap.`, panels: view(), vars: { list: i, pushed: lists[i][pos[i]] } });
+      } else rec.frame({ line: 'push', note: `List ${i} has run out, so nothing new joins.`, panels: view(), vars: { list: i } });
     }
-    rec.frame({ line: 'done', note: 'Heap empty: all lists consumed and the output is sorted.', panels: view(), vars: { size: out.length } });
+    rec.frame({ line: 'done', note: `All lists are used up: ${out.length} values merged in order, while the heap never held more than one entry per list.`, panels: view(), vars: { size: out.length } });
     return out;
   },
   reference({ lists }) { return lists.flat().sort((x, y) => x - y); },
@@ -239,17 +240,17 @@ export const medianStream: AlgoDef<{ a: number[] }> = {
     for (let i = 0; i < a.length; i++) {
       const x = a[i];
       low.push(-x); high.push(-low.pop()); rec.write(2);
-      rec.frame({ line: 'add', note: `Add ${x} to the low half, then move the low half's largest to the high half. This guarantees nothing in low is bigger than anything in high, wherever ${x} belongs.`, panels: view(i), vars: { x } });
+      rec.frame({ line: 'add', note: `Put ${x} in the lower half, then pass that half's biggest over to the upper half. This way nothing in the lower half is ever bigger than anything in the upper half.`, panels: view(i), vars: { x } });
       if (high.a.length > low.a.length) {
         low.push(-high.pop()); rec.write(2);
-        rec.frame({ line: 'balance', note: 'The high half got bigger than the low half. Move its smallest back so low is equal or one larger.', panels: view(i), vars: { low: low.a.length, high: high.a.length } });
+        rec.frame({ line: 'balance', note: 'The upper half got too big. Move its smallest back so the halves stay the same size (or lower is one bigger).', panels: view(i), vars: { low: low.a.length, high: high.a.length } });
       }
       const lt = -low.a[0];
       const m = low.a.length > high.a.length ? lt : (lt + high.a[0]) / 2;
       meds.push(m);
-      rec.frame({ line: 'median', note: low.a.length > high.a.length ? `Odd count: the median is the top of low, ${m}.` : `Even count: the median is the average of the two tops, (${lt} + ${high.a[0]}) / 2 = ${m}.`, panels: view(i), vars: { median: m } });
+      rec.frame({ line: 'median', note: low.a.length > high.a.length ? `Odd count: the middle value is the biggest of the lower half, ${m}.` : `Even count: the middle sits between the two halves, so the median is the average of their edges (${lt} and ${high.a[0]}) = ${m}.`, panels: view(i), vars: { median: m } });
     }
-    rec.frame({ line: 'done', note: 'Every prefix of the stream has its median, each found without sorting.', panels: view(a.length - 1), vars: {} });
+    rec.frame({ line: 'done', note: 'After every new number we knew the median instantly, without ever sorting everything again.', panels: view(a.length - 1), vars: {} });
     return meds;
   },
   reference({ a }) { return a.map((_, i) => { const s = a.slice(0, i + 1).sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }); },
