@@ -152,7 +152,7 @@ function TreeSvg({ root, nodes, label }: { root: string | null; nodes: LNode[]; 
   const py = (id: string) => 8 + pos[id].d * H;
   if (!root || !pos[root]) return <div className="text-xs text-slate-500">empty</div>;
   return (
-    <svg viewBox={`0 0 ${vw} ${vh}`} style={{ width: Math.min(vw * 4.5, 760) }} className="max-w-full" role="img" aria-label={label}>
+    <svg viewBox={`0 0 ${vw} ${vh}`} style={{ width: Math.min(vw * 3.6, 680) }} className="max-w-full" role="img" aria-label={label}>
       {nodes.filter((n) => pos[n.id]).flatMap((n) => n.kids.map((k, i) => (k && pos[k]) ? (
         <g key={`${n.id}>${k}`}>
           <line x1={px(n.id)} y1={py(n.id)} x2={px(k)} y2={py(k)} stroke="#475569" strokeWidth={0.8} />
@@ -254,6 +254,41 @@ function IntervalsPanel({ p }: { p: Extract<Panel, { kind: 'intervals' }> }) {
   );
 }
 
+
+const phaseText: Record<string, { label: string; cls: string }> = {
+  down: { label: '⬇ Going down: each call asks a smaller question', cls: 'text-cyan-300' },
+  base: { label: '■ Base case: the answer is obvious, stop calling', cls: 'text-emerald-300' },
+  up: { label: '⬆ Coming back up: answers flow to the callers', cls: 'text-amber-300' },
+  overflow: { label: '✖ Stack overflow: it never stopped calling', cls: 'text-rose-300' },
+  done: { label: '✔ The first call has its answer', cls: 'text-emerald-300' },
+};
+const frameClass = { running: 'border-cyan-300 bg-cyan-500/20 text-cyan-50', waiting: 'border-amber-300/70 border-dashed bg-amber-500/10 text-amber-50', returning: 'border-emerald-300 bg-emerald-500/25 text-emerald-50' };
+const frameWord = { running: 'running now', waiting: 'waiting', returning: 'returning' };
+
+function FramesPanel({ p }: { p: Extract<Panel, { kind: 'frames' }> }) {
+  const ph = p.phase ? phaseText[p.phase] : null;
+  const depth = p.frames.length;
+  return (
+    <div>
+      <Title text={p.title ?? 'Call stack (top = running now)'} />
+      {ph && <p className={`mb-3 text-sm font-medium ${ph.cls}`}>{ph.label}</p>}
+      <div className="flex min-h-24 flex-col-reverse gap-1.5 rounded-xl border border-dashed border-slate-700 p-2" role="list" aria-label="call stack">
+        {depth === 0 && <span className="px-2 py-3 text-sm text-slate-500">empty: nothing is running</span>}
+        {p.frames.map((f, i) => (
+          <div key={i} role="listitem" className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors ${frameClass[f.status]}`}>
+            <span className="font-mono font-semibold">{f.label}</span>
+            <span className="text-xs opacity-90">{f.detail ?? frameWord[f.status]}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center gap-2 text-xs text-slate-400" aria-label={`stack depth ${depth} of ${p.limit}`}>
+        <span>depth {depth} / {p.limit}</span>
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800"><div className={`h-full transition-all ${p.phase === 'overflow' ? 'bg-rose-400' : 'bg-cyan-400'}`} style={{ width: `${Math.min(100, (depth / p.limit) * 100)}%` }} /></div>
+      </div>
+    </div>
+  );
+}
+
 export function PanelView({ panel }: { panel: Panel }) {
   switch (panel.kind) {
     case 'array': return <ArrayPanel p={panel} />;
@@ -262,6 +297,7 @@ export function PanelView({ panel }: { panel: Panel }) {
     case 'graph': return <GraphPanel p={panel} />;
     case 'table': return <TablePanel p={panel} />;
     case 'callTree': return <CallTreePanel p={panel} />;
+    case 'frames': return <FramesPanel p={panel} />;
     case 'tree': return <TreePanel p={panel} />;
     case 'list': return <ListPanel p={panel} />;
     case 'grid': return <GridPanel p={panel} />;

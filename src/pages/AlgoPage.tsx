@@ -56,10 +56,10 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
         </span>
       </nav>
 
-      <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
+      <header className="mt-2 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-2xl">
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{algo.title}</h1>
-          <p className="mt-1.5 text-sm text-slate-300 sm:text-base">{algo.summary}</p>
+          <p className="mt-1.5 text-sm text-slate-300 sm:text-base [@media(max-height:820px)]:hidden">{algo.summary}</p>
         </div>
         <div className="flex rounded-full border border-slate-700 p-0.5 text-sm" role="radiogroup" aria-label="Your progress">
           {statuses.map((s) => (
@@ -95,12 +95,12 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
               <p className="text-[11px] font-medium uppercase tracking-wider text-cyan-300">Step {p.index + 1}</p>
               <p className="mt-0.5 min-h-12 text-lg leading-snug text-white sm:text-xl">{frame.note}</p>
             </div>
-            <div className="flex min-h-56 flex-col justify-center gap-8">
+            <div className={algo.layout === 'columns' ? 'grid items-start gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'flex min-h-56 flex-col justify-center gap-8'}>
               {frame.panels.map((pn, i) => <PanelView key={i} panel={pn} />)}
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
               <Legend marks={marks} />
-              <span className="text-xs text-slate-500" title="Comparisons and writes so far: how much work the algorithm has done">work so far: {frame.ops.comparisons} comparisons · {frame.ops.writes} writes</span>
+              {(frame.ops.comparisons > 0 || frame.ops.writes > 0) && <span className="text-xs text-slate-500" title="Comparisons and writes so far: how much work the algorithm has done">work so far: {frame.ops.comparisons} comparisons · {frame.ops.writes} writes</span>}
             </div>
           </section>
 
