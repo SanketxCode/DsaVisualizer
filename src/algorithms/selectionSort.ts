@@ -5,9 +5,9 @@ import { parseNumbers } from './util';
 export const selectionSort: AlgoDef<number[]> = {
   id: 'sort-selection',
   title: 'Selection Sort',
-  summary: 'Repeatedly find the smallest remaining value and swap it into the next position.',
-  intuition: 'Grow a sorted prefix from the left. For each position scan the whole unsorted rest to find its minimum, then drop it into place with one swap. It does the fewest swaps of the simple sorts, at most n - 1.',
-  invariant: 'After step k, a[0..k] holds the k+1 smallest values in sorted order and they never move again.',
+  summary: 'Scan the unsorted part for the smallest value and move it to the front. Repeat for the next place.',
+  intuition: 'Fill the positions from left to right. For each position, look at everything still unsorted, find the smallest, and swap it in. It makes very few swaps, but it always scans everything left, even when the list was already sorted.',
+  invariant: 'The finished part on the left holds the smallest values, in order, and never moves again.',
   traps: [
     'Always O(n^2) comparisons, even for sorted input: it has no early exit.',
     'It is not stable: the long-distance swap can jump an equal value over another.',
@@ -28,6 +28,7 @@ export const selectionSort: AlgoDef<number[]> = {
     { label: 'Random', input: [29, 10, 14, 37, 13, 5, 21] },
     { label: 'Already sorted', input: [1, 2, 3, 4, 5, 6] },
     { label: 'Reversed', input: [6, 5, 4, 3, 2, 1] },
+    { label: 'Scans everything even if sorted', input: [1, 2, 3, 4, 5, 6, 7] },
     { label: 'Duplicates (not stable)', input: [4, 4, 2, 4, 1, 2] },
   ],
   random: (rng) => Array.from({ length: randInt(rng, 3, 10) }, () => randInt(rng, 1, 99)),
@@ -43,27 +44,27 @@ export const selectionSort: AlgoDef<number[]> = {
       Object.assign(m, hot);
       return [{ kind: 'bars' as const, items: [...a], marks: m, pointers: ptr }];
     };
-    rec.frame({ line: 'outer', note: 'Each round finds the minimum of the unsorted part and puts it at the front of it.', panels: view({}), vars: { n } });
+    rec.frame({ line: 'outer', note: 'Each round finds the smallest value that is still unsorted and puts it in the next place on the left.', panels: view({}), vars: { n } });
     for (let i = 0; i < n - 1; i++) {
       let m = i;
-      rec.frame({ line: 'min', note: `Round ${i + 1}: assume a[${i}]=${a[i]} is the minimum.`, panels: view({ [i]: 'active' }, [{ name: 'i', index: i }]), vars: { i, min: a[m] } });
+      rec.frame({ line: 'min', note: `Round ${i + 1}: for now, guess that ${a[i]} is the smallest of what is left. Scan the rest to check.`, panels: view({ [i]: 'active' }, [{ name: 'next place', index: i }]), vars: { i, min: a[m] } });
       for (let j = i + 1; j < n; j++) {
         rec.compare();
         const lower = a[j] < a[m];
         if (lower) m = j;
-        rec.frame({ line: 'scan', note: lower ? `${a[j]} is smaller than the current minimum, so the minimum moves to index ${j}.` : `${a[j]} is not smaller than the minimum ${a[m]}.`, panels: view({ [m]: 'active', [j]: 'compare' }, [{ name: 'i', index: i }, { name: 'j', index: j }]), vars: { i, j, minIdx: m } });
+        rec.frame({ line: 'scan', note: lower ? `${a[j]} is smaller than our current smallest, so it becomes the new candidate.` : `${a[j]} is not smaller than ${a[m]}, so the candidate stays.`, panels: view({ [m]: 'active', [j]: 'compare' }, [{ name: 'i', index: i }, { name: 'scanning', index: j }]), vars: { i, j, minIdx: m } });
       }
       if (m !== i) {
         [a[i], a[m]] = [a[m], a[i]];
         rec.write(2);
-        rec.frame({ line: 'swap', note: `Swap the minimum ${a[i]} into position ${i}.`, panels: view({ [i]: 'swap', [m]: 'swap' }), vars: { i, minIdx: m } });
+        rec.frame({ line: 'swap', note: `Scan finished: ${a[m]} is the smallest left. Swap it into the next place, and it never moves again.`, panels: view({ [i]: 'swap', [m]: 'swap' }), vars: { i, minIdx: m } });
       } else {
-        rec.frame({ line: 'swap', note: `${a[i]} is already the minimum: no swap needed.`, panels: view({ [i]: 'found' }), vars: { i } });
+        rec.frame({ line: 'swap', note: `${a[i]} is already the smallest left, so it stays put.`, panels: view({ [i]: 'found' }), vars: { i } });
       }
       sorted = i + 1;
     }
     sorted = n;
-    rec.frame({ line: 'end', note: 'Sorted.', panels: view({}), vars: { n } });
+    rec.frame({ line: 'end', note: 'Sorted. At most one swap per round, but every round scans the whole unsorted rest, so the amount of checking does not depend on how sorted the input was.', panels: view({}), vars: { n } });
     return a;
   },
   reference: (input) => [...input].sort((x, y) => x - y),

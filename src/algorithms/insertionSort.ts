@@ -5,9 +5,9 @@ import { parseNumbers } from './util';
 export const insertionSort: AlgoDef<number[]> = {
   id: 'sort-insertion',
   title: 'Insertion Sort',
-  summary: 'Take each element and slide it left into its place among the already sorted prefix.',
-  intuition: 'Like sorting playing cards in your hand: the left part is sorted; pick the next card, shift larger cards right, and drop it in the gap. On nearly sorted data it does almost no work.',
-  invariant: 'Before processing index i, a[0..i-1] contains the original first i elements in sorted order.',
+  summary: 'Like sorting playing cards in your hand: take the next card and slide it left to where it belongs.',
+  intuition: 'The cards on the left are always in order. Pick up the next card, push every bigger card one step right, and drop the card into the gap. If the card is already in the right spot it does not move at all, so nearly sorted data is nearly free.',
+  invariant: 'The cards to the left of the one in hand are the original ones, in sorted order.',
   traps: [
     'Save the key before shifting: shifting overwrites its slot.',
     'Shift while a[j] > key (strictly) to keep the sort stable.',
@@ -28,6 +28,7 @@ export const insertionSort: AlgoDef<number[]> = {
     { label: 'Random', input: [12, 11, 13, 5, 6, 7] },
     { label: 'Already sorted (best case)', input: [1, 2, 3, 4, 5, 6] },
     { label: 'Reversed (worst case)', input: [6, 5, 4, 3, 2, 1] },
+    { label: 'Nearly sorted: little work', input: [1, 2, 4, 3, 5, 6] },
     { label: 'Duplicates (stable)', input: [3, 1, 3, 2, 1, 3] },
   ],
   random: (rng) => Array.from({ length: randInt(rng, 3, 10) }, () => randInt(rng, 1, 99)),
@@ -43,29 +44,29 @@ export const insertionSort: AlgoDef<number[]> = {
       Object.assign(m, hot);
       return [{ kind: 'bars' as const, items: [...a], marks: m, pointers: ptr }];
     };
-    rec.frame({ line: 'outer', note: 'The first element alone is a sorted prefix. Insert the rest one by one.', panels: view({}), vars: { n } });
+    rec.frame({ line: 'outer', note: 'One card on its own is already sorted. Take the others one at a time and place each in order.', panels: view({}), vars: { n } });
     for (let i = 1; i < n; i++) {
       const key = a[i];
       let j = i - 1;
-      rec.frame({ line: 'key', note: `Pick up key = ${key} from index ${i}.`, panels: view({ [i]: 'active' }, [{ name: 'i', index: i }]), vars: { i, key } });
+      rec.frame({ line: 'key', note: `Pick up ${key}. Everything to its left is sorted, so we only need to find ${key}'s spot among them.`, panels: view({ [i]: 'active' }, [{ name: 'card in hand', index: i }]), vars: { i, key } });
       while (j >= 0) {
         rec.compare();
         if (a[j] > key) {
           a[j + 1] = a[j];
           rec.write();
-          rec.frame({ line: 'shift', note: `${a[j]} > ${key}: shift it one slot right (index ${j} to ${j + 1}) to make room.`, panels: view({ [j + 1]: 'swap', [j]: 'compare' }, [{ name: 'j', index: j }]), vars: { i, j, key } });
+          rec.frame({ line: 'shift', note: `${a[j]} is bigger than ${key}, so ${key} belongs further left. Push ${a[j]} one step right to open a gap.`, panels: view({ [j + 1]: 'swap', [j]: 'compare' }, [{ name: 'comparing', index: j }]), vars: { i, j, key } });
           j--;
         } else {
-          rec.frame({ line: 'shift', note: `${a[j]} <= ${key}: the gap is in the right place, stop shifting.`, panels: view({ [j]: 'compare' }, [{ name: 'j', index: j }]), vars: { i, j, key } });
+          rec.frame({ line: 'shift', note: `${a[j]} is not bigger than ${key}, so the gap is in the right spot. Stop pushing.`, panels: view({ [j]: 'compare' }, [{ name: 'j', index: j }]), vars: { i, j, key } });
           break;
         }
       }
       a[j + 1] = key;
       rec.write();
       sorted = i + 1;
-      rec.frame({ line: 'place', note: `Drop key ${key} into index ${j + 1}. The prefix of length ${i + 1} is sorted.`, panels: view({ [j + 1]: 'found' }), vars: { i, key } });
+      rec.frame({ line: 'place', note: `Put ${key} into the gap. The first ${i + 1} cards are sorted again.`, panels: view({ [j + 1]: 'found' }), vars: { i, key } });
     }
-    rec.frame({ line: 'end', note: 'Sorted.', panels: view({}), vars: { n } });
+    rec.frame({ line: 'end', note: 'Sorted. Already-sorted cards cost almost nothing, but a reversed list makes every card travel all the way left, which is the slow case.', panels: view({}), vars: { n } });
     return a;
   },
   reference: (input) => [...input].sort((x, y) => x - y),
