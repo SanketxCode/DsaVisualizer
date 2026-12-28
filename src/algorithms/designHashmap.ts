@@ -28,9 +28,9 @@ export const designHashmap: AlgoDef<In> = {
     { key: 'done', text: '// all operations done' },
   ],
   presets: [
-    { label: 'Triggers a resize', input: { ops: [['put', 1, 10], ['put', 5, 50], ['put', 9, 90], ['put', 2, 20], ['get', 5], ['get', 7]] } },
-    { label: 'Update and remove', input: { ops: [['put', 3, 1], ['put', 3, 2], ['get', 3], ['remove', 3], ['get', 3]] } },
-    { label: 'All collide', input: { ops: [['put', 4, 1], ['put', 8, 2], ['put', 12, 3], ['get', 8], ['remove', 4], ['get', 12]] } },
+    { label: 'What if the map gets crowded? Watch it grow', input: { ops: [['put', 1, 10], ['put', 5, 50], ['put', 9, 90], ['put', 2, 20], ['get', 5], ['get', 7]] } },
+    { label: 'Saving the same key twice, then removing it', input: { ops: [['put', 3, 1], ['put', 3, 2], ['get', 3], ['remove', 3], ['get', 3]] } },
+    { label: 'What if every key lands in the same bucket? (long chain, slow)', input: { ops: [['put', 4, 1], ['put', 8, 2], ['put', 12, 3], ['get', 8], ['remove', 4], ['get', 12]] } },
   ],
   random: (rng) => ({ ops: Array.from({ length: randInt(rng, 3, 10) }, (): Op => { const r = rng(); const k = randInt(rng, 0, 12); return r < 0.55 ? ['put', k, randInt(rng, 1, 99)] : r < 0.85 ? ['get', k] : ['remove', k]; }) }),
   format: (i) => i.ops.map((o) => `${o[0]}(${o.slice(1).join(',')})`).join(' '),
@@ -41,36 +41,36 @@ export const designHashmap: AlgoDef<In> = {
     const view = (marks: Record<string, Mark> = {}) => {
       const cols = Math.max(1, ...buckets.map((b) => b.length));
       return [
-        { kind: 'table' as const, title: `Buckets (capacity ${cap}, size ${size}, load ${(size / cap).toFixed(2)}); cells show key:value`, rowLabels: Array.from({ length: cap }, (_, r) => r), colLabels: Array.from({ length: cols }, (_, c) => c), cells: buckets.map((b) => Array.from({ length: cols }, (_, c) => (c < b.length ? `${b[c][0]}:${b[c][1]}` : null))), marks },
-        { kind: 'array' as const, title: 'get results', items: [...gets] },
+        { kind: 'table' as const, title: `Buckets (${cap} slots, ${size} entries, ${Math.round(size / cap * 100)}% full). Each row is one bucket, cells are key:value`, rowLabels: Array.from({ length: cap }, (_, r) => r), colLabels: Array.from({ length: cols }, (_, c) => c), cells: buckets.map((b) => Array.from({ length: cols }, (_, c) => (c < b.length ? `${b[c][0]}:${b[c][1]}` : null))), marks },
+        { kind: 'array' as const, title: 'Answers returned by lookups', items: [...gets] },
       ];
     };
-    rec.frame({ line: 'init', note: 'Start with 4 empty buckets. The map will grow itself when it gets crowded.', panels: view(), vars: { cap } });
+    rec.frame({ line: 'init', note: 'Start with 4 empty buckets. A key is dropped into the bucket picked from its number, so a lookup only has to check one bucket. The map grows by itself when it gets crowded.', panels: view(), vars: { cap } });
     for (const op of ops) {
       const k = op[1]; const b = k % cap; const chain = buckets[b];
       const at = chain.findIndex((e) => e[0] === k); rec.compare(Math.max(1, chain.length));
       if (op[0] === 'put') {
-        if (at >= 0) { chain[at][1] = op[2]; rec.write(); rec.frame({ line: 'put', note: `put(${k}, ${op[2]}): bucket ${b} already has key ${k}, so overwrite its value. Size is unchanged.`, panels: view({ [`${b},${at}`]: 'found' }), vars: { k, bucket: b } }); }
+        if (at >= 0) { chain[at][1] = op[2]; rec.write(); rec.frame({ line: 'put', note: `Key ${k} already sits in bucket ${b}, so its value is replaced. The number of entries does not change.`, panels: view({ [`${b},${at}`]: 'found' }), vars: { k, bucket: b } }); }
         else {
           chain.push([k, op[2]]); size++; rec.write();
-          rec.frame({ line: 'put', note: `put(${k}, ${op[2]}): ${k} mod ${cap} = ${b}. ${chain.length > 1 ? 'The bucket already had entries, so append to the chain (a collision).' : 'The bucket was empty.'} Load is now ${(size / cap).toFixed(2)}.`, panels: view({ [`${b},${chain.length - 1}`]: chain.length > 1 ? 'swap' : 'found' }), vars: { k, bucket: b, size } });
+          rec.frame({ line: 'put', note: `Key ${k} is sent to bucket ${b} (the remainder of ${k} divided by ${cap}). ${chain.length > 1 ? 'That bucket already had entries, so the new one joins the chain: this is a collision, and it makes lookups slower.' : 'That bucket was empty.'} The map is now ${Math.round(size / cap * 100)}% full.`, panels: view({ [`${b},${chain.length - 1}`]: chain.length > 1 ? 'swap' : 'found' }), vars: { k, bucket: b, size } });
           if (size / cap > 0.75) {
             const old = cap; cap *= 2;
             const nb: [number, number][][] = Array.from({ length: cap }, () => []);
             for (const bk of buckets) for (const e of bk) { nb[e[0] % cap].push(e); rec.write(); }
             buckets = nb;
-            rec.frame({ line: 'resize', note: `Load ${(size / old).toFixed(2)} is over 0.75. Double the capacity to ${cap} and re-insert every entry: k mod ${cap} differs from k mod ${old}, so entries move buckets and chains shrink.`, panels: view(), vars: { cap, size } });
+            rec.frame({ line: 'resize', note: `The map is ${Math.round(size / old * 100)}% full, above the 75% limit. It doubles from ${old} to ${cap} buckets and every entry is placed again; many move to new buckets, so chains get shorter and lookups stay fast.`, panels: view(), vars: { cap, size } });
           }
         }
       } else if (op[0] === 'get') {
         const v = at >= 0 ? chain[at][1] : -1; gets.push(v);
-        rec.frame({ line: 'get', note: at >= 0 ? `get(${k}): bucket ${b}, found value ${v} after scanning the chain.` : `get(${k}): bucket ${b} has no key ${k}. Return -1.`, panels: view(at >= 0 ? { [`${b},${at}`]: 'found' } : {}), vars: { k, bucket: b, value: v } });
+        rec.frame({ line: 'get', note: at >= 0 ? `Go straight to bucket ${b}, check its short chain, and find key ${k} with value ${v}.` : `Bucket ${b} has no key ${k}, so the answer is -1. Only that one bucket was checked.`, panels: view(at >= 0 ? { [`${b},${at}`]: 'found' } : {}), vars: { k, bucket: b, value: v } });
       } else {
         if (at >= 0) { chain.splice(at, 1); size--; rec.write(); }
-        rec.frame({ line: 'remove', note: at >= 0 ? `remove(${k}): unlink it from bucket ${b}. Size is ${size}.` : `remove(${k}): bucket ${b} does not contain it. Nothing to do.`, panels: view(), vars: { k, bucket: b, size } });
+        rec.frame({ line: 'remove', note: at >= 0 ? `Key ${k} is taken out of bucket ${b}. ${size} entries remain.` : `Bucket ${b} does not contain key ${k}, so there is nothing to remove.`, panels: view(), vars: { k, bucket: b, size } });
       }
     }
-    rec.frame({ line: 'done', note: `Final: ${size} entr${size === 1 ? 'y' : 'ies'} in ${cap} buckets.`, panels: view(), vars: { cap, size } });
+    rec.frame({ line: 'done', note: `Final: ${size} entr${size === 1 ? 'y' : 'ies'} in ${cap} buckets, so about ${(size / cap).toFixed(1)} per bucket on average. As long as buckets stay short, every operation checks only a handful of entries however large the map grows.`, panels: view(), vars: { cap, size } });
     return { gets, size };
   },
   reference({ ops }) {

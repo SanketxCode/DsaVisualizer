@@ -28,10 +28,9 @@ export const greedyHuffman: AlgoDef<In> = {
     { key: 'done', text: 'return cost; // total weighted code length' },
   ],
   presets: [
-    { label: 'Classic', input: { freqs: [5, 9, 12, 13, 16, 45] } },
-    { label: 'Equal weights', input: { freqs: [1, 1, 1, 1] } },
-    { label: 'Skewed', input: { freqs: [1, 2, 4, 8, 16] } },
-    { label: 'Single symbol', input: { freqs: [7] } },
+    { label: 'Classic: one common symbol, several rare ones', input: { freqs: [5, 9, 12, 13, 16, 45] } },
+    { label: 'What if all symbols are equally common? (no shortcut)', input: { freqs: [1, 1, 1, 1] } },
+    { label: 'What if each symbol is twice as common as the last?', input: { freqs: [1, 2, 4, 8, 16] } },
   ],
   random: (rng) => ({ freqs: Array.from({ length: randInt(rng, 1, 8) }, () => randInt(rng, 1, 20)) }),
   format: (i) => i.freqs.join(', '),
@@ -42,8 +41,8 @@ export const greedyHuffman: AlgoDef<In> = {
     let cost = 0; const merges: string[] = [];
     const sortHeap = () => heap.sort((x, y) => x.w - y.w || x.label.localeCompare(y.label));
     const view = () => [
-      { kind: 'items' as const, title: 'Min-queue (lightest on the left)', variant: 'queue' as const, items: heap.map((h) => `${h.label}:${h.w}`) },
-      { kind: 'items' as const, title: 'Merges (weight added to cost)', variant: 'set' as const, items: [...merges] },
+      { kind: 'items' as const, title: 'Waiting pieces (lightest on the left)', variant: 'queue' as const, items: heap.map((h) => `${h.label}:${h.w}`) },
+      { kind: 'items' as const, title: 'Merges done so far (each adds its weight to the total cost)', variant: 'set' as const, items: [...merges] },
     ];
     sortHeap();
     rec.frame({ line: 'init', note: `Every symbol starts as a one-node tree weighted by its frequency (${heap.map((h) => h.w).join(', ')}).`, panels: view(), vars: { cost } });
@@ -59,8 +58,8 @@ export const greedyHuffman: AlgoDef<In> = {
     const codes: string[] = [];
     const walk = (n: Node, pre: string) => { if (!n.l) codes.push(`${n.label}:${n.w} -> ${pre || '0'}`); else { walk(n.l, pre + '0'); walk(n.r!, pre + '1'); } };
     walk(heap[0], '');
-    rec.frame({ line: 'codes', note: 'Reading the tree from the root gives each symbol its code. Heavier symbols are shallower, so their codes are shorter.', panels: [...view(), { kind: 'items' as const, title: 'Codes', variant: 'set' as const, items: codes }], vars: { cost } });
-    rec.frame({ line: 'done', note: `Total weighted code length is ${cost}.`, panels: view(), vars: { cost } });
+    rec.frame({ line: 'codes', note: 'Reading the tree from the root gives each symbol its code. Heavier symbols are shallower, so their codes are shorter.', panels: [...view(), { kind: 'items' as const, title: 'Final bit codes (0 = left, 1 = right)', variant: 'set' as const, items: codes }], vars: { cost } });
+    rec.frame({ line: 'done', note: `Total weighted code length is ${cost}. ${freqs.length > 1 ? `A fixed-length code would cost ${Math.ceil(Math.log2(freqs.length)) * freqs.reduce((a, b) => a + b, 0)}, so giving common symbols short codes saves ${Math.ceil(Math.log2(freqs.length)) * freqs.reduce((a, b) => a + b, 0) - cost}.` : 'With one symbol there is nothing to compress.'}`, panels: view(), vars: { cost } });
     return cost;
   },
   reference({ freqs }) {

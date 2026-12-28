@@ -25,26 +25,25 @@ export const fisherYates: AlgoDef<In> = {
     { key: 'done', text: 'return a;  // a uniform random permutation' },
   ],
   presets: [
-    { label: '1..6', input: { arr: [1, 2, 3, 4, 5, 6], seed: 5 } },
-    { label: 'Single element', input: { arr: [9], seed: 1 } },
-    { label: 'With duplicates', input: { arr: [1, 1, 2, 2], seed: 11 } },
-    { label: 'Two elements', input: { arr: [7, 8], seed: 3 } },
+    { label: 'Shuffle 6 cards', input: { arr: [1, 2, 3, 4, 5, 6], seed: 5 } },
+    { label: 'What if some values repeat?', input: { arr: [1, 1, 2, 2], seed: 11 } },
+    { label: 'What if there are only two cards? (a coin flip)', input: { arr: [7, 8], seed: 3 } },
   ],
   random: (rng) => ({ arr: Array.from({ length: randInt(rng, 1, 8) }, () => randInt(rng, 0, 9)), seed: randInt(rng, 1, 1000) }),
   format: (i) => `[${i.arr}] seed=${i.seed}`,
   run({ arr, seed }, rec) {
     const rng = mulberry32(seed);
     const a = [...arr];
-    const view = (marks: Record<number, Mark>, from: number) => [{ kind: 'array' as const, title: 'array (right of the bar is final)', items: a, marks: { ...Object.fromEntries(a.map((_, k) => [k, k > from ? 'done' as Mark : 'dim' as Mark])), ...marks } }];
+    const view = (marks: Record<number, Mark>, from: number) => [{ kind: 'array' as const, title: 'The cards (green = already settled, faded = still to shuffle)', items: a, marks: { ...Object.fromEntries(a.map((_, k) => [k, k > from ? 'done' as Mark : 'dim' as Mark])), ...marks } }];
     rec.frame({ line: 'loop', note: `Start from the last position. Random draws are seeded (${seed}) so the run repeats.`, panels: view({}, a.length), vars: { seed } });
     for (let i = a.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
-      rec.frame({ line: 'pick', note: `i = ${i}: draw j uniformly from 0..${i} and get ${j}. Note j may equal i, which keeps the element in place.`, panels: view({ [i]: 'active', [j]: 'compare' }, i), vars: { i, j } });
+      rec.frame({ line: 'pick', note: `Pick a random card from the unsettled part, including the last one itself (spot ${j + 1}). Every unsettled card is equally likely to be chosen for the last spot.`, panels: view({ [i]: 'active', [j]: 'compare' }, i), vars: { i, j } });
       [a[i], a[j]] = [a[j], a[i]];
       rec.write(2);
-      rec.frame({ line: 'swap', note: `Swap positions ${i} and ${j}. Position ${i} is now final.`, panels: view({ [i]: 'swap', [j]: 'swap' }, i - 1), vars: { i, j } });
+      rec.frame({ line: 'swap', note: `Swap the chosen card into spot ${i + 1}. That spot is now settled for good and never touched again.`, panels: view({ [i]: 'swap', [j]: 'swap' }, i - 1), vars: { i, j } });
     }
-    rec.frame({ line: 'done', note: 'Every permutation was equally likely.', panels: view({}, -1), vars: {} });
+    rec.frame({ line: 'done', note: `Done in ${Math.max(0, a.length - 1)} swaps. All ${Array.from({ length: a.length }, (_, k) => k + 1).reduce((x, y) => x * y, 1)} possible orders were equally likely, because each spot was filled by a fair pick from what was left.`, panels: view({}, -1), vars: {} });
     return [...a].sort((x, y) => x - y);
   },
   reference({ arr }) { return [...arr].sort((x, y) => x - y); },

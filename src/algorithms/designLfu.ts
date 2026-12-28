@@ -28,10 +28,9 @@ export const lfu: AlgoDef<{ cap: number; ops: LOp[] }> = {
     { key: 'done', text: 'return results;' },
   ],
   presets: [
-    { label: 'Classic LeetCode trace', input: { cap: 2, ops: [{ t: 'put', k: 1, v: 1 }, { t: 'put', k: 2, v: 2 }, { t: 'get', k: 1 }, { t: 'put', k: 3, v: 3 }, { t: 'get', k: 2 }, { t: 'get', k: 3 }, { t: 'put', k: 4, v: 4 }, { t: 'get', k: 1 }, { t: 'get', k: 3 }, { t: 'get', k: 4 }] } },
-    { label: 'Tie broken by recency', input: { cap: 2, ops: [{ t: 'put', k: 1, v: 1 }, { t: 'put', k: 2, v: 2 }, { t: 'put', k: 3, v: 3 }, { t: 'get', k: 1 }, { t: 'get', k: 2 }] } },
-    { label: 'Capacity 1', input: { cap: 1, ops: [{ t: 'put', k: 1, v: 1 }, { t: 'put', k: 2, v: 2 }, { t: 'get', k: 1 }, { t: 'get', k: 2 }] } },
-    { label: 'Capacity 0', input: { cap: 0, ops: [{ t: 'put', k: 1, v: 1 }, { t: 'get', k: 1 }] } },
+    { label: 'Classic: the least used key gets evicted', input: { cap: 2, ops: [{ t: 'put', k: 1, v: 1 }, { t: 'put', k: 2, v: 2 }, { t: 'get', k: 1 }, { t: 'put', k: 3, v: 3 }, { t: 'get', k: 2 }, { t: 'get', k: 3 }, { t: 'put', k: 4, v: 4 }, { t: 'get', k: 1 }, { t: 'get', k: 3 }, { t: 'get', k: 4 }] } },
+    { label: 'What if two keys are equally unpopular? The older one goes', input: { cap: 2, ops: [{ t: 'put', k: 1, v: 1 }, { t: 'put', k: 2, v: 2 }, { t: 'put', k: 3, v: 3 }, { t: 'get', k: 1 }, { t: 'get', k: 2 }] } },
+    { label: 'What if there is room for nothing?', input: { cap: 0, ops: [{ t: 'put', k: 1, v: 1 }, { t: 'get', k: 1 }] } },
   ],
   random: (rng) => ({ cap: randInt(rng, 0, 3), ops: Array.from({ length: randInt(rng, 3, 10) }, () => (rng() < 0.5 ? { t: 'put' as const, k: randInt(rng, 1, 4), v: randInt(rng, 1, 9) } : { t: 'get' as const, k: randInt(rng, 1, 4) })) }),
   format: (i) => `cap ${i.cap} | ${i.ops.map(opS).join(' ')}`,
@@ -42,9 +41,9 @@ export const lfu: AlgoDef<{ cap: number; ops: LOp[] }> = {
     let minFreq = 0;
     const results: number[] = [];
     const view = (hi?: number) => [
-      itemsP(`Cache (key:value:count), capacity ${cap}`, [...vals].map(([k, v]) => `${k}:${v}:x${freq.get(k)}`)),
-      ...[...buckets].filter(([, s]) => s.size).sort((a, b) => a[0] - b[0]).map(([f, s]) => itemsP(`Bucket use-count ${f}${f === minFreq ? ' (minFreq: eviction candidates)' : ''}, oldest first`, [...s], 'queue')),
-      arrP(results, {}, [], `get results so far (highlighted key: ${hi ?? 'none'})`),
+      itemsP(`Cache contents as key:value:times used (room for ${cap})`, [...vals].map(([k, v]) => `${k}:${v}:x${freq.get(k)}`)),
+      ...[...buckets].filter(([, s]) => s.size).sort((a, b) => a[0] - b[0]).map(([f, s]) => itemsP(`Keys used ${f} time${f === 1 ? '' : 's'}, oldest first${f === minFreq ? ' (the next to be evicted come from here)' : ''}`, [...s], 'queue')),
+      arrP(results, {}, [], `Answers returned so far (last key looked at: ${hi ?? 'none'})`),
     ];
     const touch = (k: number) => {
       const f = freq.get(k)!;
@@ -55,36 +54,36 @@ export const lfu: AlgoDef<{ cap: number; ops: LOp[] }> = {
       buckets.get(f + 1)!.add(k);
       rec.write();
     };
-    rec.frame({ line: 'get', note: `Empty cache with capacity ${cap}. Keys will live in use-count buckets; minFreq names the bucket to evict from.`, panels: view(), vars: { cap, minFreq } });
+    rec.frame({ line: 'get', note: `Empty cache with room for ${cap}. Keys are grouped by how often they have been used, so we always know which group to evict from.`, panels: view(), vars: { cap, minFreq } });
     for (const op of ops) {
       if (op.t === 'get') {
         rec.compare();
-        if (!vals.has(op.k)) { results.push(-1); rec.frame({ line: 'get', note: `get(${op.k}) misses: return -1. A miss does not count as a use.`, panels: view(op.k), vars: { minFreq } }); continue; }
+        if (!vals.has(op.k)) { results.push(-1); rec.frame({ line: 'get', note: `Key ${op.k} is not in the cache, so the answer is -1. A miss does not count as a use.`, panels: view(op.k), vars: { minFreq } }); continue; }
         touch(op.k);
         results.push(vals.get(op.k)!);
-        rec.frame({ line: 'touch', note: `get(${op.k}) hits: return ${vals.get(op.k)}. The key moves to the end of bucket ${freq.get(op.k)} (one more use, and newest in that bucket). minFreq = ${minFreq}.`, panels: view(op.k), vars: { minFreq } });
+        rec.frame({ line: 'touch', note: `Key ${op.k} is found (value ${vals.get(op.k)}). It has now been used ${freq.get(op.k)} time${freq.get(op.k) === 1 ? '' : 's'}, so it moves up one group and goes to the back as the newest there.`, panels: view(op.k), vars: { minFreq } });
       } else if (cap === 0) {
-        rec.frame({ line: 'get', note: `put(${op.k}, ${op.v}) with capacity 0: nothing can be stored, so it is ignored.`, panels: view(), vars: { minFreq } });
+        rec.frame({ line: 'get', note: `Nothing can be stored with room for zero, so this save is ignored.`, panels: view(), vars: { minFreq } });
       } else if (vals.has(op.k)) {
         vals.set(op.k, op.v);
         touch(op.k);
-        rec.frame({ line: 'touch', note: `put(${op.k}, ${op.v}) on an existing key updates the value and counts as a use: it moves up to bucket ${freq.get(op.k)}.`, panels: view(op.k), vars: { minFreq } });
+        rec.frame({ line: 'touch', note: `Key ${op.k} already exists, so its value becomes ${op.v}. Saving also counts as a use, so it moves up to the group used ${freq.get(op.k)} times.`, panels: view(op.k), vars: { minFreq } });
       } else {
         if (vals.size === cap) {
           const victim = buckets.get(minFreq)!.values().next().value as number;
           buckets.get(minFreq)!.delete(victim); vals.delete(victim); freq.delete(victim);
           rec.write();
-          rec.frame({ line: 'evict', note: `Cache is full. The lowest use-count is ${minFreq}; within that bucket the oldest key is ${victim}, so evict it (least frequently used, ties broken by least recently used).`, panels: view(victim), vars: { minFreq, evicted: victim } });
+          rec.frame({ line: 'evict', note: `The cache is full, so one key must go. The least used group is the one used ${minFreq} time${minFreq === 1 ? '' : 's'}, and its oldest key is ${victim}, so ${victim} is evicted. If two keys tie on use, the older one loses.`, panels: view(victim), vars: { minFreq, evicted: victim } });
         }
         vals.set(op.k, op.v); freq.set(op.k, 1);
         if (!buckets.has(1)) buckets.set(1, new Set());
         buckets.get(1)!.add(op.k);
         minFreq = 1;
         rec.write();
-        rec.frame({ line: 'insert', note: `Insert ${op.k}:${op.v} with use-count 1, newest in bucket 1. A brand-new key always resets minFreq to 1.`, panels: view(op.k), vars: { minFreq } });
+        rec.frame({ line: 'insert', note: `The new key ${op.k} (value ${op.v}) joins the group used once. A brand-new key is always the least used, so it is the next one at risk.`, panels: view(op.k), vars: { minFreq } });
       }
     }
-    rec.frame({ line: 'done', note: `Done. get results: [${results.join(', ')}].`, panels: view(), vars: { minFreq } });
+    rec.frame({ line: 'done', note: `Done. ${results.filter((x) => x !== -1).length} of ${results.length} lookups were hits. Every step above was a quick lookup in a group, never a scan of the whole cache.`, panels: view(), vars: { minFreq } });
     return results;
   },
   reference({ cap, ops }) {

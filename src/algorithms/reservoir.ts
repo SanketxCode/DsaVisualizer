@@ -26,10 +26,10 @@ export const reservoir: AlgoDef<In> = {
     { key: 'done', text: 'return reservoir;' },
   ],
   presets: [
-    { label: 'k = 3 of 8', input: { stream: [10, 20, 30, 40, 50, 60, 70, 80], k: 3, seed: 7 } },
-    { label: 'k = 1 of 5', input: { stream: [1, 2, 3, 4, 5], k: 1, seed: 3 } },
-    { label: 'k larger than stream', input: { stream: [4, 5], k: 5, seed: 1 } },
-    { label: 'k equals stream length', input: { stream: [1, 2, 3], k: 3, seed: 9 } },
+    { label: 'Keep 3 of a stream of 8', input: { stream: [10, 20, 30, 40, 50, 60, 70, 80], k: 3, seed: 7 } },
+    { label: 'What if we keep just 1? Later items rarely win', input: { stream: [1, 2, 3, 4, 5], k: 1, seed: 3 } },
+    { label: 'What if the stream is shorter than the sample?', input: { stream: [4, 5], k: 5, seed: 1 } },
+    { label: 'What if we keep everything?', input: { stream: [1, 2, 3], k: 3, seed: 9 } },
   ],
   random: (rng) => ({ stream: Array.from({ length: randInt(rng, 1, 9) }, (_, i) => i * 3 + randInt(rng, 0, 2)), k: randInt(rng, 1, 4), seed: randInt(rng, 1, 1000) }),
   format: (i) => `stream=[${i.stream}] k=${i.k} seed=${i.seed}`,
@@ -37,8 +37,8 @@ export const reservoir: AlgoDef<In> = {
     const rng = mulberry32(seed);
     const res: number[] = [];
     const view = (i: number, marks: Record<number, Mark>) => [
-      { kind: 'array' as const, title: 'stream', items: stream, marks: i >= 0 ? { [i]: 'active' as Mark } : {} },
-      { kind: 'array' as const, title: `reservoir (k = ${k})`, items: res.length ? res : ['empty'], marks },
+      { kind: 'array' as const, title: 'Items arriving one at a time (we never see the future)', items: stream, marks: i >= 0 ? { [i]: 'active' as Mark } : {} },
+      { kind: 'array' as const, title: `Our sample so far (room for ${k})`, items: res.length ? res : ['empty'], marks },
     ];
     rec.frame({ line: 'fill', note: `The first ${Math.min(k, stream.length)} items always go straight into the reservoir. The random draws use seed ${seed}, so the run repeats.`, panels: view(-1, {}), vars: { k, seed } });
     stream.forEach((x, i) => {
@@ -54,12 +54,12 @@ export const reservoir: AlgoDef<In> = {
         const old = res[j];
         res[j] = x;
         rec.write();
-        rec.frame({ line: 'replace', note: `Item ${i + 1} (${x}): drew j = ${j} out of 0..${i}. j < ${k}, so it replaces ${old} in slot ${j} (chance ${k}/${i + 1}).`, panels: view(i, { [j]: 'found' }), vars: { i, j } });
+        rec.frame({ line: 'replace', note: `Item ${i + 1} (${x}) rolled a lucky number: its chance of getting in was ${k} out of ${i + 1}. It kicks out ${old} from the sample.`, panels: view(i, { [j]: 'found' }), vars: { i, j } });
       } else {
-        rec.frame({ line: 'draw', note: `Item ${i + 1} (${x}): drew j = ${j} out of 0..${i}. j >= ${k}, so it is skipped (it enters with only ${k}/${i + 1} chance).`, panels: view(i, {}), vars: { i, j } });
+        rec.frame({ line: 'draw', note: `Item ${i + 1} (${x}) only had a ${k} out of ${i + 1} chance and did not get it, so it is skipped and the sample stays as it is.`, panels: view(i, {}), vars: { i, j } });
       }
     });
-    rec.frame({ line: 'done', note: `Final sample: [${res.join(', ')}]. Every stream item had an equal chance of being here.`, panels: view(-1, {}), vars: { size: res.length } });
+    rec.frame({ line: 'done', note: `Final sample: [${res.join(', ')}]. Every one of the ${stream.length} items had the same ${Math.min(k, stream.length)} in ${stream.length} chance of ending up here, even though we only ever stored ${Math.min(k, stream.length)} of them.`, panels: view(-1, {}), vars: { size: res.length } });
     const pool = [...stream];
     const subset = res.every((x) => { const p = pool.indexOf(x); if (p < 0) return false; pool.splice(p, 1); return true; });
     return { size: res.length, subset } as Out;

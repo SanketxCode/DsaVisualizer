@@ -25,10 +25,10 @@ export const greedyGasStation: AlgoDef<In> = {
     { key: 'done', text: 'return total >= 0 ? start : -1;' },
   ],
   presets: [
-    { label: 'Classic', input: { gas: [1, 2, 3, 4, 5], cost: [3, 4, 5, 1, 2] } },
+    { label: 'Classic: the tank runs dry, so skip ahead', input: { gas: [1, 2, 3, 4, 5], cost: [3, 4, 5, 1, 2] } },
     { label: 'What if there is not enough gas?', input: { gas: [2, 3, 4], cost: [3, 4, 3] } },
-    { label: 'Start at zero', input: { gas: [5, 1, 2], cost: [4, 2, 2] } },
-    { label: 'Ties (all zero net)', input: { gas: [1, 1], cost: [1, 1] } },
+    { label: 'What if station 0 already works?', input: { gas: [5, 1, 2], cost: [4, 2, 2] } },
+    { label: 'What if fuel exactly matches the cost everywhere?', input: { gas: [1, 1], cost: [1, 1] } },
   ],
   random: (rng) => { const n = randInt(rng, 2, 8); return { gas: Array.from({ length: n }, () => randInt(rng, 0, 5)), cost: Array.from({ length: n }, () => randInt(rng, 0, 5)) }; },
   format: (i) => `gas ${i.gas.join(' ')} | cost ${i.cost.join(' ')}`,
@@ -36,9 +36,9 @@ export const greedyGasStation: AlgoDef<In> = {
     const n = gas.length; let tank = 0; let total = 0; let start = 0;
     const net = gas.map((g, k) => g - cost[k]);
     const view = (i: number, marks: Record<number, Mark> = {}) => [
-      { kind: 'array' as const, title: 'gas', items: [...gas], marks },
-      { kind: 'array' as const, title: 'cost', items: [...cost], marks },
-      { kind: 'array' as const, title: 'net = gas - cost', items: [...net], marks: { ...Object.fromEntries(net.map((v, k) => [k, v < 0 ? 'swap' : 'visited'])), ...marks } as Record<number, Mark>, pointers: [{ name: 'i', index: Math.min(i, n - 1) }, { name: 'start', index: Math.min(start, n - 1) }] },
+      { kind: 'array' as const, title: 'Fuel you can take at each station', items: [...gas], marks },
+      { kind: 'array' as const, title: 'Fuel needed to reach the next station', items: [...cost], marks },
+      { kind: 'array' as const, title: 'Net fuel gained or lost at each station (red = loses fuel)', items: [...net], marks: { ...Object.fromEntries(net.map((v, k) => [k, v < 0 ? 'swap' : 'visited'])), ...marks } as Record<number, Mark>, pointers: [{ name: 'now', index: Math.min(i, n - 1) }, { name: 'trip starts', index: Math.min(start, n - 1) }] },
     ];
     rec.frame({ line: 'init', note: 'Pretend the trip starts at station 0 with an empty tank, and drive forward, keeping track of the fuel in the tank.', panels: view(0), vars: { tank, total, start } });
     for (let i = 0; i < n; i++) {
@@ -50,7 +50,7 @@ export const greedyGasStation: AlgoDef<In> = {
       }
     }
     const ans = total >= 0 ? start : -1;
-    rec.frame({ line: 'done', note: total >= 0 ? `Across the whole circle there is ${total} more fuel than needed, so a full lap is possible, and starting at station ${start} works. We only drove around once.` : `Overall the stations give ${-total} less fuel than the trip burns, so no starting point can make it.`, panels: view(n - 1, ans >= 0 ? { [ans]: 'found' } : {}), vars: { total, start } });
+    rec.frame({ line: 'done', note: total >= 0 ? `Across the whole circle there is ${total} more fuel than needed, so a full lap is possible, and starting at station ${start} works. We drove around just once (${n} stops) instead of trying all ${n} starting points around the whole circle.` : `Overall the stations give ${-total} less fuel than the trip burns, so no starting point can make it.`, panels: view(n - 1, ans >= 0 ? { [ans]: 'found' } : {}), vars: { total, start } });
     return ans;
   },
   reference({ gas, cost }) {
