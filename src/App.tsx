@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Home } from './pages/Home';
 import { AlgoPage } from './pages/AlgoPage';
+import { Roadmap } from './pages/Roadmap';
 import { algoById } from './algorithms/registry';
 import { load, save, type Status } from './lib/progress';
 
@@ -25,10 +26,13 @@ export default function App() {
       <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <a href="#/" className="text-lg font-bold tracking-tight text-white">Algo<span className="text-cyan-300">Viz</span></a>
-          <span className="text-xs text-slate-500">SDE-2 interview prep</span>
+          <nav className="flex items-center gap-5 text-sm" aria-label="Main">
+            <a href="#/" className={path === '' ? 'text-white' : 'text-slate-400 hover:text-white'}>Topics</a>
+            <a href="#/roadmap" className={path === 'roadmap' ? 'text-white' : 'text-slate-400 hover:text-white'}>Roadmap</a>
+          </nav>
         </div>
       </header>
-      {algo ? <AlgoPage key={algo.id} id={algo.id} status={state.status[algo.id] ?? 'new'} onStatus={(s) => setStatus(algo.id, s)} /> : <Home status={state.status} last={state.last} />}
+      {path === 'roadmap' ? <Roadmap status={state.status} onStatus={setStatus} /> : algo ? <AlgoPage key={algo.id} id={algo.id} status={state.status[algo.id] ?? 'new'} onStatus={(s) => setStatus(algo.id, s)} /> : <Home status={state.status} last={state.last} />}
     </div>
   );
 }

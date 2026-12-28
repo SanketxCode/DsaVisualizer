@@ -43,3 +43,17 @@ describe('asked data', () => {
     for (const a of asked) { expect(a.url.startsWith('https://')).toBe(true); expect(a.posted).toMatch(/^\d{4}-\d{2}-\d{2}$/); }
   });
 });
+
+import { stages } from '../roadmap';
+import { allEntries as entries } from '../curriculum';
+
+describe('roadmap', () => {
+  const placed = stages.flatMap((s) => s.ids);
+  it('only uses curriculum ids, each once', () => {
+    for (const id of placed) expect(ids.has(id), id).toBe(true);
+    expect(new Set(placed).size).toBe(placed.length);
+  });
+  it('covers every must-know entry', () => {
+    for (const e of entries.filter((x) => x.tier === 0)) expect(placed.includes(e.id), `${e.id} missing from roadmap`).toBe(true);
+  });
+});

@@ -47,6 +47,7 @@ export function Home({ status, last }: { status: Record<string, Status>; last: s
         <p className="mt-3 text-lg text-slate-400">Pick a topic and watch it run, one plain-English step at a time. Built around what candidates are actually asked in SDE-2 interviews.</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a topic…  press /" aria-label="Search topics" className="w-full max-w-sm rounded-full border border-slate-700 bg-slate-900 px-5 py-3 text-base text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none" />
+          <a href="#/roadmap" className="rounded-full border border-cyan-400 px-5 py-3 text-base font-semibold text-cyan-100 hover:bg-cyan-400/10">Follow the roadmap</a>
           {lastAlgo && <a href={`#/a/${lastAlgo.id}`} className="rounded-full bg-cyan-400 px-5 py-3 text-base font-semibold text-slate-950 hover:bg-cyan-300">Continue: {lastAlgo.title} →</a>}
         </div>
         <p className="mt-3 text-sm text-slate-500">{done} of {total} marked "Got it"</p>
