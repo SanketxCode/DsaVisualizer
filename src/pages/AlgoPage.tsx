@@ -47,10 +47,17 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
 
   const apply = (v: typeof input) => { setInput(v); setText(algo.format(v)); setBad(false); };
   const askedHere = asked.filter((a) => a.algos.includes(id));
-  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${on ? 'border-cyan-400 bg-cyan-400/15 text-cyan-100' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`;
+  const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${on ? 'border-cyan-400 bg-cyan-400/15 text-cyan-100' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`;
   const prev = siblings[at - 1];
   const next = siblings[at + 1];
 
+  const picker = (
+        <div className="flex rounded-full border border-slate-700 p-0.5 text-xs sm:text-sm" role="radiogroup" aria-label="Your progress">
+          {statuses.map((s) => (
+            <button key={s.id} role="radio" aria-checked={status === s.id} onClick={() => onStatus(s.id)} className={`rounded-full px-2.5 py-1 transition sm:px-3 sm:py-1.5 ${status === s.id ? 'bg-slate-200 font-medium text-slate-900' : 'text-slate-400 hover:text-white'}`}>{s.label}</button>
+          ))}
+        </div>
+  );
   return (
     <div className="mx-auto max-w-5xl px-4 pb-40 pt-5 sm:px-6">
       <nav className="flex items-center justify-between text-sm" aria-label="Breadcrumb">
@@ -66,11 +73,7 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{algo.title}</h1>
           <p className="mt-1.5 text-sm text-slate-300 sm:text-base [@media(max-height:820px)]:hidden">{algo.summary}</p>
         </div>
-        <div className="flex rounded-full border border-slate-700 p-0.5 text-sm" role="radiogroup" aria-label="Your progress">
-          {statuses.map((s) => (
-            <button key={s.id} role="radio" aria-checked={status === s.id} onClick={() => onStatus(s.id)} className={`rounded-full px-3 py-1.5 transition ${status === s.id ? 'bg-slate-200 font-medium text-slate-900' : 'text-slate-400 hover:text-white'}`}>{s.label}</button>
-          ))}
-        </div>
+        <div className="hidden sm:block">{picker}</div>
       </header>
 
       <div className="mt-4 flex gap-6 border-b border-slate-800" role="tablist">
@@ -81,8 +84,8 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
 
       {tab === 'watch' ? (
         <>
-          <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Choose an input">
-            <span className="mr-1 text-sm text-slate-500">Try:</span>
+          <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Choose an input">
+            <span className="mr-1 shrink-0 text-sm text-slate-500">Try:</span>
             {algo.presets.map((pr, i) => <button key={i} className={chip(JSON.stringify(pr.input) === key)} onClick={() => apply(pr.input)}>{pr.label}</button>)}
             <button className={chip(false)} onClick={() => { const s = seed + 1; setSeed(s); apply(algo.random(mulberry32(s * 7919))); }}>🎲 Random</button>
             {algo.parse && <button className={chip(editing)} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>✎ My own</button>}
@@ -118,6 +121,7 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
         </>
       ) : (
         <div className="mt-6 space-y-4">
+          <div className="flex items-center justify-between gap-3 sm:hidden"><span className="text-sm text-slate-400">Your progress</span>{picker}</div>
           <Card title="The idea"><p>{algo.intuition}</p></Card>
           <Card title="Always true"><p>{algo.invariant}</p></Card>
           <Card title="How fast is it?">
