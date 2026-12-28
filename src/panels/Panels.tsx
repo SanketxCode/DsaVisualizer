@@ -9,7 +9,7 @@ function Pointers({ pointers, index }: { pointers?: Pointer[]; index: number }) 
 }
 
 function Title({ text }: { text?: string }) {
-  return text ? <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-400">{text}</h3> : null;
+  return text ? <h3 className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-400">{text}</h3> : null;
 }
 
 function ArrayPanel({ p }: { p: Extract<Panel, { kind: 'array' }> }) {
@@ -21,8 +21,8 @@ function ArrayPanel({ p }: { p: Extract<Panel, { kind: 'array' }> }) {
           const m = p.marks?.[i];
           return (
             <div key={i} role="listitem" aria-label={`index ${i}, value ${show(v)}${m ? ', ' + markLabel[m] : ''}`} className="flex flex-col items-center">
-              <div className={`flex h-11 w-11 items-center justify-center rounded-md border text-sm font-semibold transition-colors ${m ? markClass[m] : baseCell}`}>{show(v)}</div>
-              <div className="mt-0.5 text-[10px] text-slate-500">{i}</div>
+              <div className={`flex h-14 w-14 items-center justify-center rounded-lg border text-lg font-semibold transition-colors ${m ? markClass[m] : baseCell}`}>{show(v)}</div>
+              <div className="mt-1 text-[11px] text-slate-500">{i}</div>
               <Pointers pointers={p.pointers} index={i} />
             </div>
           );
@@ -37,11 +37,11 @@ function BarsPanel({ p }: { p: Extract<Panel, { kind: 'bars' }> }) {
   return (
     <div>
       <Title text={p.title} />
-      <div className="flex h-48 items-end gap-1" role="list">
+      <div className="flex h-56 items-end gap-1.5" role="list">
         {p.items.map((v, i) => {
           const m: Mark | undefined = p.marks?.[i];
           return (
-            <div key={i} role="listitem" aria-label={`position ${i}, value ${v}${m ? ', ' + markLabel[m] : ''}`} className="flex flex-1 flex-col items-center justify-end">
+            <div key={i} role="listitem" aria-label={`position ${i}, value ${v}${m ? ', ' + markLabel[m] : ''}`} className="flex h-full flex-1 flex-col items-center justify-end">
               <span className="mb-1 text-[11px] text-slate-300">{v}</span>
               <div className="w-full rounded-t border border-b-0 transition-all" style={{ height: `${(v / max) * 100}%`, minHeight: 6, background: m ? markFill[m] : '#475569', borderColor: m ? markFill[m] : '#64748b', borderStyle: m === 'compare' ? 'dashed' : 'solid' }} />
               <Pointers pointers={p.pointers} index={i} />
@@ -61,7 +61,7 @@ function ItemsPanel({ p }: { p: Extract<Panel, { kind: 'items' }> }) {
         {p.items.length === 0 && <span className="px-2 py-2 text-xs text-slate-500">empty</span>}
         {p.items.map((v, i) => {
           const m = p.marks?.[i];
-          return <div key={i} role="listitem" className={`flex h-9 min-w-9 items-center justify-center rounded border px-2 text-sm font-semibold ${m ? markClass[m] : baseCell}`}>{show(v)}</div>;
+          return <div key={i} role="listitem" className={`flex h-11 min-w-11 items-center justify-center rounded-lg border px-3 text-base font-semibold ${m ? markClass[m] : baseCell}`}>{show(v)}</div>;
         })}
       </div>
     </div>
@@ -73,7 +73,7 @@ function GraphPanel({ p }: { p: Extract<Panel, { kind: 'graph' }> }) {
   return (
     <div>
       <Title text={p.title} />
-      <svg viewBox="0 0 100 90" className="w-full max-w-md" role="img" aria-label="graph">
+      <svg viewBox="0 0 100 90" className="mx-auto h-auto max-h-[36vh] w-full max-w-xl" role="img" aria-label="graph">
         {p.edges.map((e, i) => {
           const a = pos[e.from], b = pos[e.to];
           const m = p.edgeMarks?.[`${e.from}-${e.to}`] ?? p.edgeMarks?.[`${e.to}-${e.from}`];
@@ -111,7 +111,7 @@ function TablePanel({ p }: { p: Extract<Panel, { kind: 'table' }> }) {
               <th className="pr-1 text-xs font-semibold text-slate-400">{show(p.rowLabels[i])}</th>
               {row.map((v, j) => {
                 const m = p.marks?.[`${i},${j}`];
-                return <td key={j} aria-label={m ? markLabel[m] : undefined} className={`h-9 w-9 rounded border text-center font-semibold transition-colors ${m ? markClass[m] : baseCell}`}>{show(v)}</td>;
+                return <td key={j} aria-label={m ? markLabel[m] : undefined} className={`h-11 w-11 rounded-md border text-center text-base font-semibold transition-colors ${m ? markClass[m] : baseCell}`}>{show(v)}</td>;
               })}
             </tr>
           ))}
@@ -198,7 +198,7 @@ function ListPanel({ p }: { p: Extract<Panel, { kind: 'list' }> }) {
           return (
             <div key={i} role="listitem" aria-label={`node ${i}, value ${show(v)}${m ? ', ' + markLabel[m] : ''}`} className="flex items-start">
               <div className="flex flex-col items-center">
-                <div className={`flex h-11 min-w-11 items-center justify-center rounded-md border px-2 text-sm font-semibold ${m ? markClass[m] : baseCell}`}>{show(v)}</div>
+                <div className={`flex h-14 min-w-14 items-center justify-center rounded-lg border px-3 text-lg font-semibold ${m ? markClass[m] : baseCell}`}>{show(v)}</div>
                 <Pointers pointers={p.pointers} index={i} />
                 {p.cycleTo === i && <div className="text-[10px] text-amber-300">tail loops here</div>}
               </div>

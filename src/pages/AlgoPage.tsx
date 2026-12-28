@@ -4,18 +4,29 @@ import { mulberry32, runTrace } from '../engine/record';
 import { PanelView } from '../panels/Panels';
 import { usePlayer } from '../hooks/usePlayer';
 import { asked } from '../data/asked';
-import { entryById } from '../curriculum';
+import { entryById, trackOf } from '../curriculum';
 import type { Status } from '../lib/progress';
+import { Legend, usedMarks } from '../components/Legend';
+import { ControlBar } from '../components/ControlBar';
+
+const statuses: { id: Status; label: string }[] = [{ id: 'new', label: 'New' }, { id: 'practising', label: 'Practising' }, { id: 'confident', label: 'Got it' }];
 
 export function AlgoPage({ id, status, onStatus }: { id: string; status: Status; onStatus: (s: Status) => void }) {
   const algo = algoById(id)!;
+  const track = trackOf(id);
+  const siblings = (track?.entries ?? []).filter((e) => algoById(e.id));
+  const at = siblings.findIndex((e) => e.id === id);
   const [input, setInput] = useState(algo.presets[0].input);
   const [text, setText] = useState(algo.format(algo.presets[0].input));
+  const [editing, setEditing] = useState(false);
   const [bad, setBad] = useState(false);
   const [seed, setSeed] = useState(1);
+  const [tab, setTab] = useState<'watch' | 'learn'>('watch');
   const trace = useMemo(() => runTrace(algo, input), [algo, input]);
+  const marks = useMemo(() => usedMarks(trace.frames), [trace]);
   const p = usePlayer(trace.frames.length, trace);
   const frame = trace.frames[p.index];
+  const key = JSON.stringify(input);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -31,83 +42,110 @@ export function AlgoPage({ id, status, onStatus }: { id: string; status: Status;
 
   const apply = (v: typeof input) => { setInput(v); setText(algo.format(v)); setBad(false); };
   const askedHere = asked.filter((a) => a.algos.includes(id));
-  const btn = 'rounded-md border border-slate-600 bg-slate-800 px-3 py-1.5 text-sm text-slate-100 hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-40';
+  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${on ? 'border-cyan-400 bg-cyan-400/15 text-cyan-100' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`;
+  const prev = siblings[at - 1];
+  const next = siblings[at + 1];
 
   return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-6">
-      <a href="#/" className="text-sm text-cyan-300 hover:underline">← All algorithms</a>
-      <header className="mt-2 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-white sm:text-3xl">{algo.title}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">{algo.summary}</p>
+    <div className="mx-auto max-w-5xl px-4 pb-40 pt-5 sm:px-6">
+      <nav className="flex items-center justify-between text-sm" aria-label="Breadcrumb">
+        <a href="#/" className="text-slate-400 hover:text-white">← {track?.title ?? 'All topics'}</a>
+        <span className="flex gap-4">
+          {prev && <a href={`#/a/${prev.id}`} className="text-slate-400 hover:text-white">‹ {prev.title}</a>}
+          {next && <a href={`#/a/${next.id}`} className="text-cyan-300 hover:text-cyan-200">{next.title} ›</a>}
+        </span>
+      </nav>
+
+      <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 max-w-2xl">
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{algo.title}</h1>
+          <p className="mt-1.5 text-sm text-slate-300 sm:text-base">{algo.summary}</p>
         </div>
-        <label className="text-sm text-slate-300">Status{' '}
-          <select value={status} onChange={(e) => onStatus(e.target.value as Status)} className="ml-1 rounded-md border border-slate-600 bg-slate-800 px-2 py-1">
-            <option value="new">New</option><option value="practising">Practising</option><option value="confident">Confident</option>
-          </select>
-        </label>
+        <div className="flex rounded-full border border-slate-700 p-0.5 text-sm" role="radiogroup" aria-label="Your progress">
+          {statuses.map((s) => (
+            <button key={s.id} role="radio" aria-checked={status === s.id} onClick={() => onStatus(s.id)} className={`rounded-full px-3 py-1.5 transition ${status === s.id ? 'bg-slate-200 font-medium text-slate-900' : 'text-slate-400 hover:text-white'}`}>{s.label}</button>
+          ))}
+        </div>
       </header>
 
-      <section className="mt-4 flex flex-wrap items-center gap-2" aria-label="Input">
-        <select aria-label="Preset input" className="rounded-md border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm" onChange={(e) => apply(algo.presets[Number(e.target.value)].input)} defaultValue="">
-          <option value="" disabled>Preset…</option>
-          {algo.presets.map((pr, i) => <option key={i} value={i}>{pr.label}</option>)}
-        </select>
-        <button className={btn} onClick={() => { const s = seed + 1; setSeed(s); apply(algo.random(mulberry32(s * 7919))); }}>New random input</button>
-        {algo.parse ? (
-          <input aria-label="Edit input" value={text} onChange={(e) => { setText(e.target.value); const v = algo.parse!(e.target.value); if (v) { setInput(v); setBad(false); } else setBad(true); }}
-            className={`min-w-0 flex-1 rounded-md border bg-slate-900 px-2 py-1.5 text-sm ${bad ? 'border-rose-400' : 'border-slate-600'}`} />
-        ) : <code className="text-xs text-slate-400">{algo.format(input)}</code>}
-        {bad && <span className="text-xs text-rose-300">Not a valid input for this algorithm.</span>}
-      </section>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_340px]">
-        <section className="space-y-5 rounded-xl border border-slate-800 bg-slate-900/60 p-4" aria-label="Visualisation">
-          {frame.panels.map((pn, i) => <PanelView key={i} panel={pn} />)}
-        </section>
-        <aside className="space-y-3">
-          <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-[12.5px] leading-6" aria-label="Code">
-            {algo.code.map((c) => <div key={c.key} className={`whitespace-pre rounded px-1 ${c.key === frame.line ? 'bg-cyan-500/25 text-white' : 'text-slate-400'}`}>{c.text}</div>)}
-          </pre>
-          <dl className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-sm" aria-label="Variables">
-            {Object.entries(frame.vars).length === 0 && <span className="text-slate-500">No variables yet.</span>}
-            {Object.entries(frame.vars).map(([k, v]) => <div key={k} className="flex justify-between gap-2"><dt className="text-slate-400">{k}</dt><dd className="font-mono text-slate-100">{String(v)}</dd></div>)}
-            <div className="mt-2 flex justify-between border-t border-slate-800 pt-2 text-xs text-slate-400"><span>comparisons {frame.ops.comparisons}</span><span>writes {frame.ops.writes}</span></div>
-          </dl>
-        </aside>
+      <div className="mt-4 flex gap-6 border-b border-slate-800" role="tablist">
+        {(['watch', 'learn'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`-mb-px border-b-2 pb-2 text-base font-medium transition ${tab === t ? 'border-cyan-400 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>{t === 'watch' ? 'Watch it work' : 'Learn the idea'}</button>
+        ))}
       </div>
 
-      <section className="mt-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4" aria-label="Controls">
-        <p className="min-h-12 text-base text-slate-100" role="status" aria-live="polite">{frame.note}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button className={btn} onClick={p.restart} aria-label="Restart">⏮</button>
-          <button className={btn} onClick={p.prev} disabled={p.index === 0} aria-label="Step back">◀ Back</button>
-          <button className={`${btn} min-w-24 border-cyan-400`} onClick={p.setPlaying}>{p.playing ? 'Pause' : p.index >= p.last ? 'Done' : 'Play'}</button>
-          <button className={btn} onClick={p.next} disabled={p.index >= p.last} aria-label="Step forward">Next ▶</button>
-          <input type="range" min={0} max={p.last} value={p.index} onChange={(e) => p.setIndex(Number(e.target.value))} aria-label="Step" className="min-w-32 flex-1" />
-          <span className="text-xs text-slate-400">{p.index + 1} / {trace.frames.length}</span>
-          <label className="text-xs text-slate-400">Speed{' '}
-            <select value={p.speed} onChange={(e) => p.setSpeed(Number(e.target.value))} className="rounded border border-slate-600 bg-slate-800 px-1 py-0.5">
-              <option value={0.5}>0.5x</option><option value={1}>1x</option><option value={2}>2x</option><option value={4}>4x</option>
-            </select>
-          </label>
-        </div>
-        <p className="mt-2 text-xs text-slate-500">Keys: space play/pause, ← → step, r restart.</p>
-      </section>
+      {tab === 'watch' ? (
+        <>
+          <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Choose an input">
+            <span className="mr-1 text-sm text-slate-500">Try:</span>
+            {algo.presets.map((pr, i) => <button key={i} className={chip(JSON.stringify(pr.input) === key)} onClick={() => apply(pr.input)}>{pr.label}</button>)}
+            <button className={chip(false)} onClick={() => { const s = seed + 1; setSeed(s); apply(algo.random(mulberry32(s * 7919))); }}>🎲 Random</button>
+            {algo.parse && <button className={chip(editing)} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>✎ My own</button>}
+          </div>
+          {editing && algo.parse && (
+            <div className="mt-2">
+              <input aria-label="Type your own input" autoFocus value={text} onChange={(e) => { setText(e.target.value); const v = algo.parse!(e.target.value); if (v) { setInput(v); setBad(false); } else setBad(true); }}
+                className={`w-full rounded-lg border bg-slate-900 px-3 py-2 text-base ${bad ? 'border-rose-400' : 'border-slate-600'}`} />
+              <p className={`mt-1 text-xs ${bad ? 'text-rose-300' : 'text-slate-500'}`}>{bad ? 'That is not a valid input for this one.' : 'Type values and the animation updates instantly.'}</p>
+            </div>
+          )}
 
-      <section className="mt-6 grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-slate-800 p-4"><h2 className="font-semibold text-white">Intuition</h2><p className="mt-1 text-sm text-slate-300">{algo.intuition}</p>
-          <h3 className="mt-3 font-semibold text-white">Invariant</h3><p className="mt-1 text-sm text-slate-300">{algo.invariant}</p>
-          <h3 className="mt-3 font-semibold text-white">Complexity</h3><p className="mt-1 text-sm text-slate-300">Time {algo.complexity.time}. Space {algo.complexity.space}. {algo.complexity.why}</p></div>
-        <div className="rounded-xl border border-slate-800 p-4"><h2 className="font-semibold text-white">Traps</h2><ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-300">{algo.traps.map((t) => <li key={t}>{t}</li>)}</ul>
-          <h3 className="mt-3 font-semibold text-white">Variations</h3><ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-300">{algo.variations.map((t) => <li key={t}>{t}</li>)}</ul></div>
-        <div className="rounded-xl border border-slate-800 p-4"><h2 className="font-semibold text-white">Practise on LeetCode</h2><ul className="mt-1 space-y-1 text-sm text-slate-300">{algo.problems.map((q) => <li key={q.n}>#{q.n} {q.title}</li>)}</ul></div>
-        <div className="rounded-xl border border-slate-800 p-4"><h2 className="font-semibold text-white">Reported in interviews</h2>
-          {askedHere.length === 0 ? <p className="mt-1 text-sm text-slate-500">No candidate report mapped to this yet.</p> :
-            <ul className="mt-1 space-y-1 text-sm text-slate-300">{askedHere.map((a, i) => <li key={i}>{a.company}: {a.problem}{a.lc ? ` (#${a.lc})` : ''}, <a className="text-cyan-300 hover:underline" href={a.url} target="_blank" rel="noreferrer">post, {a.posted}</a></li>)}</ul>}
+          <section className="mt-4 rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-900/50 p-4 sm:p-6" aria-label="Visualisation">
+            <div className="mb-6 rounded-xl border border-cyan-400/30 bg-cyan-400/5 px-4 py-3" role="status" aria-live="polite">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-cyan-300">Step {p.index + 1}</p>
+              <p className="mt-0.5 min-h-12 text-lg leading-snug text-white sm:text-xl">{frame.note}</p>
+            </div>
+            <div className="flex min-h-56 flex-col justify-center gap-8">
+              {frame.panels.map((pn, i) => <PanelView key={i} panel={pn} />)}
+            </div>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
+              <Legend marks={marks} />
+              <span className="text-xs text-slate-500" title="Comparisons and writes so far: how much work the algorithm has done">work so far: {frame.ops.comparisons} comparisons · {frame.ops.writes} writes</span>
+            </div>
+          </section>
+
+
+          <section className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-slate-800 p-4"><h2 className="text-xs font-medium uppercase tracking-wider text-slate-500">The idea</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">{algo.intuition}</p></div>
+            <div className="rounded-2xl border border-slate-800 p-4"><h2 className="text-xs font-medium uppercase tracking-wider text-slate-500">Always true</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">{algo.invariant}</p></div>
+          </section>
+          <p className="mt-3 text-center text-xs text-slate-600">Space to play or pause · ← → to step · R to restart</p>
+        </>
+      ) : (
+        <div className="mt-6 space-y-4">
+          <Card title="The idea"><p>{algo.intuition}</p></Card>
+          <Card title="Always true"><p>{algo.invariant}</p></Card>
+          <Card title="How fast is it?">
+            <div className="flex flex-wrap gap-3"><Pill label="Time" value={algo.complexity.time} /><Pill label="Memory" value={algo.complexity.space} /></div>
+            <p className="mt-2">{algo.complexity.why}</p>
+          </Card>
+          <Card title="Watch out for"><List items={algo.traps} /></Card>
+          <Card title="Common twists"><List items={algo.variations} /></Card>
+          <Card title="Practise on LeetCode">
+            <ul className="flex flex-wrap gap-2">{algo.problems.map((q) => <li key={q.n} className="rounded-full border border-slate-700 px-3 py-1 text-sm">#{q.n} {q.title}</li>)}</ul>
+          </Card>
+          <Card title="Reported in real interviews">
+            {askedHere.length === 0 ? <p className="text-slate-500">No candidate report is mapped to this yet.</p> :
+              <ul className="space-y-2">{askedHere.map((a, i) => <li key={i}><strong className="text-white">{a.company}</strong>: {a.problem}{a.lc ? ` (#${a.lc})` : ''} <a className="text-cyan-300 hover:underline" href={a.url} target="_blank" rel="noreferrer">read the post ({a.posted})</a></li>)}</ul>}
+          </Card>
+          <details className="rounded-2xl border border-slate-800 p-4">
+            <summary className="cursor-pointer text-sm font-medium text-slate-300">Reference code (optional)</summary>
+            <pre className="mt-3 overflow-x-auto text-[13px] leading-6 text-slate-300">{algo.code.map((c) => c.text).join('\n')}</pre>
+          </details>
+          <p className="text-xs text-slate-600">{entryById(id)?.title}</p>
         </div>
-      </section>
-      <p className="mt-6 text-xs text-slate-600">{entryById(id)?.title}</p>
+      )}
+      {tab === 'watch' && <ControlBar index={p.index} last={p.last} playing={p.playing} speed={p.speed} onToggle={p.setPlaying} onNext={p.next} onPrev={p.prev} onRestart={p.restart} onSeek={p.setIndex} onSpeed={p.setSpeed} />}
     </div>
   );
+}
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="rounded-2xl border border-slate-800 p-5"><h2 className="text-sm font-semibold text-white">{title}</h2><div className="mt-2 space-y-2 text-[15px] leading-relaxed text-slate-300">{children}</div></section>;
+}
+function List({ items }: { items: string[] }) {
+  return <ul className="list-disc space-y-1.5 pl-5">{items.map((t) => <li key={t}>{t}</li>)}</ul>;
+}
+function Pill({ label, value }: { label: string; value: string }) {
+  return <div className="rounded-xl bg-slate-800/70 px-3 py-2"><div className="text-[11px] uppercase tracking-wider text-slate-500">{label}</div><div className="font-mono text-sm text-cyan-200">{value}</div></div>;
 }

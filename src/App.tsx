@@ -22,6 +22,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
+      <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+          <a href="#/" className="text-lg font-bold tracking-tight text-white">Algo<span className="text-cyan-300">Viz</span></a>
+          <span className="text-xs text-slate-500">SDE-2 interview prep</span>
+        </div>
+      </header>
       {algo ? <AlgoPage key={algo.id} id={algo.id} status={state.status[algo.id] ?? 'new'} onStatus={(s) => setStatus(algo.id, s)} /> : <Home status={state.status} last={state.last} />}
     </div>
   );
