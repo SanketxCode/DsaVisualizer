@@ -6,9 +6,9 @@ interface In { arr: number[]; target: number }
 export const hashTwoSum: AlgoDef<In> = {
   id: 'hash-two-sum',
   title: 'Two Sum with a Hash Map',
-  summary: 'For each number, ask the map whether its complement was already seen. One pass, O(1) lookups.',
-  intuition: 'A pair (i, j) sums to the target exactly when, at the later index j, the value target - a[j] has already appeared. Remembering seen values in a map turns the inner search of the brute force into one lookup.',
-  invariant: 'Before processing index j, the map holds every value in a[0..j) mapped to its first index.',
+  summary: 'For each number, ask one question: have I already seen the partner that completes the total? A memory of past numbers answers instantly.',
+  intuition: 'Every pair has a later member. When we reach it, its partner (the target minus this number) has already gone by. If we remember past numbers in a lookup table, we replace "scan everything before" with a single instant lookup.',
+  invariant: 'Before looking at a number, the memory holds every number to its left and where it was.',
   traps: [
     'Check for the complement before inserting the current number, or an element pairs with itself (target 6, value 3).',
     'Duplicates are fine: [3, 3] with target 6 works because the first 3 is stored before the second is checked.',
@@ -30,6 +30,7 @@ export const hashTwoSum: AlgoDef<In> = {
   presets: [
     { label: 'Classic', input: { arr: [2, 7, 11, 15], target: 9 } },
     { label: 'Duplicates', input: { arr: [3, 3], target: 6 } },
+    { label: 'Partner appears much later', input: { arr: [8, 1, 5, 9, 4, 3], target: 7 } },
     { label: 'Self-pair trap', input: { arr: [3, 2, 4], target: 6 } },
     { label: 'No pair', input: { arr: [1, 2, 3], target: 10 } },
   ],
@@ -38,23 +39,23 @@ export const hashTwoSum: AlgoDef<In> = {
   run({ arr: a, target }, rec) {
     const seen = new Map<number, number>();
     const view = (j: number, marks: Record<number, Mark> = {}) => [
-      { kind: 'array' as const, title: `Input (target ${target})`, items: [...a], marks: { ...Object.fromEntries([...seen.values()].map((v) => [v, 'visited'])), ...marks } as Record<number, Mark>, pointers: [{ name: 'j', index: Math.min(j, a.length - 1) }] },
-      { kind: 'items' as const, title: 'Map: value -> index', variant: 'set' as const, items: [...seen.entries()].map(([v, i]) => `${v} -> ${i}`) },
+      { kind: 'array' as const, title: `Input (target ${target})`, items: [...a], marks: { ...Object.fromEntries([...seen.values()].map((v) => [v, 'visited'])), ...marks } as Record<number, Mark>, pointers: [{ name: 'now', index: Math.min(j, a.length - 1) }] },
+      { kind: 'items' as const, title: 'Memory: number seen -> where it was', variant: 'set' as const, items: [...seen.entries()].map(([v, i]) => `${v} -> ${i}`) },
     ];
-    rec.frame({ line: 'init', note: 'The map starts empty. It will remember each value and the index where it first appeared.', panels: view(0), vars: { target } });
+    rec.frame({ line: 'init', note: 'Our memory starts empty. As we walk, we will remember each number and where we saw it, so partners can be found without looking back.', panels: view(0), vars: { target } });
     for (let j = 0; j < a.length; j++) {
       const need = target - a[j];
-      rec.frame({ line: 'need', note: `a[${j}] = ${a[j]}. To reach ${target} we need ${target} - ${a[j]} = ${need}.`, panels: view(j, { [j]: 'active' }), vars: { j, need } });
+      rec.frame({ line: 'need', note: `Now at ${a[j]}. To reach ${target} we would need a partner of ${need}. Is ${need} in memory?`, panels: view(j, { [j]: 'active' }), vars: { j, need } });
       rec.compare();
       if (seen.has(need)) {
         const i = seen.get(need)!;
-        rec.frame({ line: 'hit', note: `${need} is already in the map at index ${i}. ${a[i]} + ${a[j]} = ${target}. Return [${i}, ${j}].`, panels: view(j, { [j]: 'found', [i]: 'found' }), vars: { i, j } });
+        rec.frame({ line: 'hit', note: `Yes: ${need} was seen at position ${i}. ${a[i]} + ${a[j]} = ${target}. Done after looking at ${j + 1} of ${a.length} numbers, with one instant lookup each.`, panels: view(j, { [j]: 'found', [i]: 'found' }), vars: { i, j } });
         return [i, j];
       }
       if (!seen.has(a[j])) { seen.set(a[j], j); rec.write(); }
-      rec.frame({ line: 'store', note: `${need} has not been seen, so remember ${a[j]} at index ${j} and move on.`, panels: view(j, { [j]: 'compare' }), vars: { j } });
+      rec.frame({ line: 'store', note: `${need} is not in memory, so no earlier number pairs with ${a[j]}. Remember ${a[j]} (it might be someone else's partner) and move on.`, panels: view(j, { [j]: 'compare' }), vars: { j } });
     }
-    rec.frame({ line: 'miss', note: 'Every number was checked and no complement was found. No pair exists.', panels: view(a.length - 1), vars: {} });
+    rec.frame({ line: 'miss', note: `Every number was checked and no partner was ever in memory, so no pair adds up to ${target}. That took one pass over ${a.length} numbers.`, panels: view(a.length - 1), vars: {} });
     return [];
   },
   reference({ arr, target }) {

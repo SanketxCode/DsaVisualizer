@@ -7,9 +7,9 @@ const parse2 = (t: string): In | null => { const [a, b] = t.split(/[|,\s]+/).fil
 export const strKmp: AlgoDef<In> = {
   id: 'str-kmp',
   title: 'KMP Pattern Matching',
-  summary: 'Precompute, for each pattern prefix, the longest proper prefix that is also a suffix, so a mismatch never moves the text pointer backwards.',
-  intuition: 'When a mismatch happens after matching j characters, the text you just read already tells you part of the pattern still matches: the longest border of the matched part. The prefix table (lps) says exactly how far to fall back, so every text character is read once.',
-  invariant: 'During matching, pattern[0..j) equals the text ending at i-1 and j is the longest such prefix. lps[x] is the length of the longest proper prefix of pattern[0..x] that is also its suffix.',
+  summary: 'When a match attempt fails, do not start over: the letters you already matched tell you how much of the pattern still lines up.',
+  intuition: 'Say we matched "abca" and then hit a wrong letter. We already know the text ends in "abca", and the pattern starts with "a", so one letter still matches and we can carry on from there without re-reading the text. A small table, built from the pattern alone, says for every prefix how much of its end is also its beginning, so the text is read exactly once.',
+  invariant: 'The letters matched so far always equal the text just read, and the match length is the longest one that is still possible.',
   traps: [
     'lps[i] is a length, so fall back with j = lps[j - 1] (index j - 1), not lps[j].',
     'After a full match, do not reset j to 0: set j = lps[m - 1] so overlapping matches (aaa in aaaa) are found.',
@@ -32,6 +32,7 @@ export const strKmp: AlgoDef<In> = {
   presets: [
     { label: 'Overlapping matches', input: { text: 'aaaaa', pattern: 'aa' } },
     { label: 'Classic', input: { text: 'abxabcabcaby', pattern: 'abcaby' } },
+    { label: 'Mismatch with partial progress', input: { text: 'abababcab', pattern: 'ababc' } },
     { label: 'No match', input: { text: 'abcdef', pattern: 'xyz' } },
     { label: 'Pattern longer than text', input: { text: 'ab', pattern: 'abc' } },
   ],
@@ -43,25 +44,25 @@ export const strKmp: AlgoDef<In> = {
     const lps: number[] = Array(m).fill(0);
     const out: number[] = [];
     const view = (o: { i?: number; len?: number; j?: number; ti?: number; building: boolean; marks?: Record<number, Mark>; pm?: Record<number, Mark> }) => [
-      { kind: 'array' as const, title: 'Text', items: t.split(''), marks: o.marks ?? {}, pointers: o.ti !== undefined && !o.building ? [{ name: 'i', index: o.ti }] : [] },
-      { kind: 'array' as const, title: 'Pattern', items: p.split(''), marks: o.pm ?? {}, pointers: o.building ? [{ name: 'i', index: o.i ?? 0 }, { name: 'len', index: o.len ?? 0 }] : o.j !== undefined && o.j < m ? [{ name: 'j', index: o.j }] : [] },
-      { kind: 'array' as const, title: 'lps (longest border length per prefix)', items: [...lps] },
+      { kind: 'array' as const, title: 'Text (the pointer only ever moves forward)', items: t.split(''), marks: o.marks ?? {}, pointers: o.ti !== undefined && !o.building ? [{ name: 'reading', index: o.ti }] : [] },
+      { kind: 'array' as const, title: 'Pattern', items: p.split(''), marks: o.pm ?? {}, pointers: o.building ? [{ name: 'extending from', index: o.i ?? 0 }, { name: 'border so far', index: o.len ?? 0 }] : o.j !== undefined && o.j < m ? [{ name: 'matched up to', index: o.j }] : [] },
+      { kind: 'array' as const, title: 'Fall-back table: how much of each prefix\'s end is also its start', items: [...lps] },
     ];
     let len = 0; let i = 1;
-    rec.frame({ line: 'lpsInit', note: 'Step 1: build the table. lps[0] is 0 (a one-letter prefix has no proper border). len is the length of the border we are extending.', panels: view({ building: true, i, len }), vars: { m } });
+    rec.frame({ line: 'lpsInit', note: 'First, study the pattern on its own. For every prefix we ask how long a piece of its end also appears at its start. This table says how far to fall back later, so we never re-read the text.', panels: view({ building: true, i, len }), vars: { m } });
     while (i < m) {
       rec.compare();
       if (p[i] === p[len]) {
         len++; lps[i] = len; rec.write();
-        rec.frame({ line: 'lpsMatch', note: `p[${i}] = '${p[i]}' equals p[${len - 1}], so the border grows to ${len}. lps[${i}] = ${len}.`, panels: view({ building: true, i, len, pm: { [i]: 'found', [len - 1]: 'compare' } }), vars: { i, len } });
+        rec.frame({ line: 'lpsMatch', note: `The letter '${p[i]}' repeats what the pattern started with, so this prefix ends with ${len} letter${len === 1 ? '' : 's'} that are also its start. Table entry: ${len}.`, panels: view({ building: true, i, len, pm: { [i]: 'found', [len - 1]: 'compare' } }), vars: { i, len } });
         i++;
       } else if (len > 0) {
         const nl = lps[len - 1];
-        rec.frame({ line: 'lpsFall', note: `'${p[i]}' differs from p[${len}] = '${p[len]}'. Fall back to the next-shorter border: len = lps[${len - 1}] = ${nl}. i stays.`, panels: view({ building: true, i, len, pm: { [i]: 'swap', [len]: 'swap' } }), vars: { i, len } });
+        rec.frame({ line: 'lpsFall', note: `'${p[i]}' breaks the repeat. Try a shorter repeat we already know about (${nl} letter${nl === 1 ? '' : 's'}) without moving on.`, panels: view({ building: true, i, len, pm: { [i]: 'swap', [len]: 'swap' } }), vars: { i, len } });
         len = nl;
       } else {
         lps[i] = 0; rec.write();
-        rec.frame({ line: 'lpsZero', note: `'${p[i]}' differs from p[0] and there is no border to fall back to. lps[${i}] = 0.`, panels: view({ building: true, i, len, pm: { [i]: 'swap' } }), vars: { i, len } });
+        rec.frame({ line: 'lpsZero', note: `'${p[i]}' does not even match the first letter of the pattern, so nothing here repeats the start. Table entry: 0.`, panels: view({ building: true, i, len, pm: { [i]: 'swap' } }), vars: { i, len } });
         i++;
       }
     }
@@ -72,23 +73,23 @@ export const strKmp: AlgoDef<In> = {
         rec.compare();
         if (t[x] === p[j]) break;
         const nj = lps[j - 1];
-        rec.frame({ line: 'mFall', note: `Mismatch: text '${t[x]}' vs pattern '${p[j]}' after matching ${j} characters. The border says ${nj} of them still match, so j = lps[${j - 1}] = ${nj}. The text pointer does not move back.`, panels: view({ building: false, ti: x, j, marks: { ...base, [x]: 'swap' }, pm: { [j]: 'swap' } }), vars: { i: x, j } });
+        rec.frame({ line: 'mFall', note: `Mismatch after matching ${j} letters. We do not restart: the table says the last ${nj} letter${nj === 1 ? '' : 's'} we read are still a valid beginning of the pattern. Keep those and retry; the text pointer does not move back.`, panels: view({ building: false, ti: x, j, marks: { ...base, [x]: 'swap' }, pm: { [j]: 'swap' } }), vars: { i: x, j } });
         j = nj;
       }
       rec.compare();
       if (t[x] === p[j]) {
         j++;
-        rec.frame({ line: 'mMatch', note: `Text '${t[x]}' matches the pattern, so ${j} character(s) of the pattern are now matched.`, panels: view({ building: false, ti: x, j: j - 1, marks: { ...base, [x]: 'found' }, pm: Object.fromEntries(Array.from({ length: j }, (_, q) => [q, 'found'])) }), vars: { i: x, j } });
+        rec.frame({ line: 'mMatch', note: `The text letter '${t[x]}' fits, so ${j} letter${j === 1 ? '' : 's'} of the pattern are now matched.`, panels: view({ building: false, ti: x, j: j - 1, marks: { ...base, [x]: 'found' }, pm: Object.fromEntries(Array.from({ length: j }, (_, q) => [q, 'found'])) }), vars: { i: x, j } });
       } else {
-        rec.frame({ line: 'mMatch', note: `Text '${t[x]}' does not match p[0] = '${p[0]}'. Nothing is matched; move on.`, panels: view({ building: false, ti: x, j: 0, marks: { ...base, [x]: 'swap' } }), vars: { i: x, j } });
+        rec.frame({ line: 'mMatch', note: `The text letter '${t[x]}' cannot start the pattern, and there is nothing left to fall back to. Move on.`, panels: view({ building: false, ti: x, j: 0, marks: { ...base, [x]: 'swap' } }), vars: { i: x, j } });
       }
       if (j === m) {
         out.push(x - m + 1);
-        rec.frame({ line: 'mFound', note: `The whole pattern matched, ending at ${x}. Match starts at ${x - m + 1}. Set j = lps[${m - 1}] = ${lps[m - 1]} so overlapping matches are still found.`, panels: view({ building: false, ti: x, j: m - 1, marks: Object.fromEntries(Array.from({ length: m }, (_, q) => [x - q, 'found'])), pm: Object.fromEntries(Array.from({ length: m }, (_, q) => [q, 'found'])) }), vars: { i: x, start: x - m + 1 } });
+        rec.frame({ line: 'mFound', note: `The whole pattern matched, starting at position ${x - m + 1}. Keep the part that could begin another match (${lps[m - 1]} letter${lps[m - 1] === 1 ? '' : 's'}) so overlapping matches are not missed.`, panels: view({ building: false, ti: x, j: m - 1, marks: Object.fromEntries(Array.from({ length: m }, (_, q) => [x - q, 'found'])), pm: Object.fromEntries(Array.from({ length: m }, (_, q) => [q, 'found'])) }), vars: { i: x, start: x - m + 1 } });
         j = lps[m - 1];
       }
     }
-    rec.frame({ line: 'done', note: out.length ? `Matches start at ${out.join(', ')}.` : 'No match found.', panels: view({ building: false }), vars: { matches: out.length } });
+    rec.frame({ line: 'done', note: (out.length ? `Matches start at ${out.join(', ')}.` : 'No match found.') + ` The text pointer moved forward ${t.length} times in total, once per letter, never backwards.`, panels: view({ building: false }), vars: { matches: out.length } });
     return out;
   },
   reference({ text, pattern }) {
